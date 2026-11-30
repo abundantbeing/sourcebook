@@ -960,7 +960,7 @@ export function SidebarSources({
                         {[
                           { id: 'quick', label: 'Quick (5)' },
                           { id: 'standard', label: 'Standard (10)' },
-                          { id: 'deep', label: 'Deep (15)' }
+                          { id: 'deep', label: 'Deep (25)' }
                         ].map(opt => (
                           <button
                             key={opt.id}

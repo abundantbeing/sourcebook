@@ -4583,7 +4583,7 @@ function SidebarSources({
             /* @__PURE__ */ jsx4("div", { className: "sb-seg", children: [
               { id: "quick", label: "Quick (5)" },
               { id: "standard", label: "Standard (10)" },
-              { id: "deep", label: "Deep (15)" }
+              { id: "deep", label: "Deep (25)" }
             ].map((opt) => /* @__PURE__ */ jsx4(
               "button",
               {

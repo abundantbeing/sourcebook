@@ -598,6 +598,30 @@ def test_spoken_podcast_interrupt_followup_audio(isolated_data_dir: Path, monkey
     assert sourcebook.store.get_artifact_media_path(nb["id"], art["id"], res["audio_file"]) is not None
 
 
+def test_deep_research_skips_thin_pages(isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import sourcebook
+
+    nb = sourcebook.store.create_notebook("Thin Page Lab")
+    monkeypatch.setattr(
+        sourcebook.ingest,
+        "discover_web_sources",
+        lambda q, limit=8, ctx=None: [
+            {"title": "Landing page", "url": "https://example.org/landing", "domain": "example.org", "snippet": "Book a demo"},
+            {"title": "Full study", "url": "https://docs.example.net/study", "domain": "docs.example.net", "snippet": "Results"},
+        ],
+    )
+    bodies = {
+        "https://example.org/landing": "# Landing\n\nBook a demo today.\n",
+        "https://docs.example.net/study": "# Study\n\n" + "Hybrid retrieval improves recall by 31% on local corpora. " * 40,
+    }
+    monkeypatch.setattr(sourcebook.ingest, "extract_url", lambda url, ctx=None: (url, bodies[url], {}))
+
+    res = sourcebook.ingest.deep_research_ingest(nb["id"], "hybrid retrieval recall", depth="quick")
+    assert [i["url"] for i in res["ingested"]] == ["https://docs.example.net/study"]
+    assert "https://example.org/landing" in res["skipped"]
+    assert len(sourcebook.store.list_sources(nb["id"])) == 1
+
+
 def test_deep_research_auto_ingest_and_briefing(isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     import sourcebook
 
@@ -615,7 +639,7 @@ def test_deep_research_auto_ingest_and_briefing(isolated_data_dir: Path, monkeyp
         "extract_url",
         lambda url, ctx=None: (
             f"Fetched {url}",
-            f"# Research Paper from {url}\n\nHybrid BM25 and vector retrieval improves recall by 31% while staying local.\n",
+            f"# Research Paper from {url}\n\n" + "Hybrid BM25 and vector retrieval improves recall by 31% while staying local. " * 30 + "\n",
             {},
         ),
     )

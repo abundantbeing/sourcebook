@@ -10,7 +10,10 @@ from . import runtime
 
 CITE_RE = re.compile(r"\[\[c:([a-zA-Z0-9_-]+:\d+)\]\]")
 _WORD_RE = re.compile(r"[a-z0-9]{2,}")
-_NUM_RE = re.compile(r"\b\d+(?:[.,]\d+)?%?\b")
+_NUM_RE = re.compile(
+    r"(?<!\d)\d{1,3}(?:[ \u00a0\u202f\u2009',]\d{3})+(?!\d)(?:[.,]\d+)?%?"
+    r"|(?<!\d)\d+(?:[.,]\d+)?%?"
+)
 
 _STOPWORDS = frozenset({
     "the", "and", "for", "that", "this", "with", "from", "have", "what", "when", "where",
@@ -128,8 +131,24 @@ def _bigrams(text: str) -> set[tuple[str, str]]:
     return {(toks[i], toks[i + 1]) for i in range(len(toks) - 1)}
 
 
+def _normalize_number_token(token: str) -> str:
+    pct = "%" if token.endswith("%") else ""
+    core = token[:-1] if pct else token
+    m_grp = re.fullmatch(r"(\d{1,3}(?:[ \u00a0\u202f\u2009',]\d{3})+)(?:([.,])(\d+))?", core)
+    if m_grp:
+        int_part = re.sub(r"[ \u00a0\u202f\u2009',]", "", m_grp.group(1))
+        dec_part = m_grp.group(3)
+        return f"{int_part}.{dec_part}{pct}" if dec_part else f"{int_part}{pct}"
+    if "," in core and "." not in core:
+        parts = core.split(",", 1)
+        if len(parts[1]) == 3 and 1 <= len(parts[0]) <= 3:
+            return f"{parts[0]}{parts[1]}{pct}"
+        return f"{parts[0]}.{parts[1]}{pct}"
+    return f"{core}{pct}"
+
+
 def _extract_numbers(text: str) -> set[str]:
-    return {m.group(0).replace(",", "") for m in _NUM_RE.finditer(text or "")}
+    return {_normalize_number_token(m.group(0)) for m in _NUM_RE.finditer(text or "") if m.group(0)}
 
 
 def _split_sentences(text: str) -> list[str]:
@@ -222,9 +241,10 @@ def verify_claims(
 
                 tok_overlap = (len(claim_toks & ch_toks) / len(claim_toks)) if claim_toks else 1.0
                 bi_bonus = (0.18 * len(claim_bi & ch_bi) / max(1, len(claim_bi))) if claim_bi else 0.0
+                ch_base = ch_nums | {x.rstrip("%") for x in ch_nums}
                 num_score = 1.0
                 if claim_nums:
-                    matched_nums = sum(1 for n in claim_nums if n in ch_nums or n.rstrip("%") in ch_nums)
+                    matched_nums = sum(1 for n in claim_nums if n in ch_base or n.rstrip("%") in ch_base)
                     num_score = matched_nums / len(claim_nums)
                 score = min(1.0, tok_overlap * 0.85 + bi_bonus + (0.15 * num_score if claim_nums else 0.0))
 
@@ -252,8 +272,11 @@ def verify_claims(
                 best_score = max(best_score, min(1.0, synth_overlap))
 
             if cites and claim_nums:
-                missing_nums = [n for n in claim_nums if n not in combined_nums and n.rstrip("%") not in combined_nums]
-                if missing_nums and len(missing_nums) == len(claim_nums):
+                combined_base = combined_nums | {x.rstrip("%") for x in combined_nums}
+                missing_nums = [
+                    n for n in claim_nums if n not in combined_base and n.rstrip("%") not in combined_base
+                ]
+                if missing_nums:
                     numeric_mismatch = True
 
             if not cites:

@@ -380,14 +380,18 @@ def extract_youtube_id(url: str) -> Optional[str]:
 def _fetch_youtube_title(url: str) -> str:
     try:
         oembed = f"https://www.youtube.com/oembed?url={urllib.parse.quote(url, safe='')}&format=json"
-        req = urllib.request.Request(oembed, headers={"User-Agent": "Hermes-SourceBook/0.1"})
-        with urllib.request.urlopen(req, timeout=8) as resp:  # noqa: S310
-            data = json.loads(resp.read(65536).decode("utf-8", errors="replace"))
-            title = str(data.get("title") or "").strip()
-            author = str(data.get("author_name") or "").strip()
-            if title and author:
-                return f"{title} ({author})"
-            return title
+        raw, _, _ = runtime.safe_http_get(
+            oembed,
+            headers={"User-Agent": "Hermes-SourceBook/0.1"},
+            timeout=8.0,
+            max_bytes=65536,
+        )
+        data = json.loads(raw.decode("utf-8", errors="replace"))
+        title = str(data.get("title") or "").strip()
+        author = str(data.get("author_name") or "").strip()
+        if title and author:
+            return f"{title} ({author})"
+        return title
     except Exception:
         return ""
 
@@ -445,28 +449,15 @@ def extract_youtube_transcript(url: str, video_id: str) -> tuple[str, str, dict[
 
 
 def _is_url_safe(url: str) -> bool:
-    parsed = urlparse(url)
-    if parsed.scheme not in ("http", "https") or not parsed.netloc:
-        return False
-    try:
-        from tools.url_safety import is_safe_url
-
-        return bool(is_safe_url(url))
-    except Exception:
-        host = (parsed.hostname or "").lower()
-        blocked = {"localhost", "127.0.0.1", "0.0.0.0", "::1", "169.254.169.254"}
-        if host in blocked or host.startswith(("10.", "192.168.", "127.")):
-            return False
-        return True
+    return runtime.is_safe_http_url(url)
 
 
 def extract_url(url: str, *, ctx: Any = None) -> tuple[str, str, dict[str, Any]]:
-    """Fetch YouTube transcript, Hermes web_extract Markdown, or SSRF-checked stdlib HTTP readability."""
+    """Fetch YouTube transcript, Hermes web_extract Markdown, or SSRF-checked HTTP readability."""
     clean_url = (url or "").strip()
     if not _is_url_safe(clean_url):
         raise ValueError(f"URL is invalid or blocked by SSRF policy: {clean_url!r}")
 
-    # Dedicated YouTube transcript extraction with clickable timestamps
     yt_id = extract_youtube_id(clean_url)
     if yt_id:
         try:
@@ -486,14 +477,17 @@ def extract_url(url: str, *, ctx: Any = None) -> tuple[str, str, dict[str, Any]]
     except Exception:
         pass
 
-    req = urllib.request.Request(clean_url, headers={"User-Agent": "Hermes-SourceBook/0.1 (+https://github.com/abundantbeing/sourcebook)"})
-    with urllib.request.urlopen(req, timeout=15) as resp:  # noqa: S310 - validated above with is_safe_url
-        ctype = (resp.headers.get("Content-Type") or "").lower()
-        body = resp.read(MAX_UPLOAD_BYTES)
-    if "application/pdf" in ctype or clean_url.lower().endswith(".pdf"):
-        text, meta = extract_pdf_bytes(body, filename=Path(urlparse(clean_url).path).name or "remote.pdf", ctx=ctx)
+    body, resp_headers, final_url = runtime.safe_http_get(
+        clean_url,
+        headers={"User-Agent": "Hermes-SourceBook/0.1 (+https://github.com/abundantbeing/sourcebook)"},
+        timeout=15.0,
+        max_bytes=MAX_UPLOAD_BYTES,
+    )
+    ctype = (resp_headers.get("content-type") or "").lower()
+    if "application/pdf" in ctype or final_url.lower().endswith(".pdf") or clean_url.lower().endswith(".pdf"):
+        text, meta = extract_pdf_bytes(body, filename=Path(urlparse(final_url).path).name or "remote.pdf", ctx=ctx)
         meta["_pdf_bytes"] = body
-        return Path(urlparse(clean_url).path).name or clean_url, text, meta
+        return Path(urlparse(final_url).path).name or clean_url, text, meta
     decoded = body.decode("utf-8", errors="replace")
     if "html" in ctype or "<html" in decoded[:512].lower():
         title, md = extract_html_to_markdown(decoded)
@@ -774,12 +768,15 @@ def discover_web_sources(query: str, *, limit: int = 8, ctx: Any = None) -> list
     except Exception:
         pass
 
-    # Clean zero-key DuckDuckGo HTML fallback
     try:
         ddg_url = f"https://html.duckduckgo.com/html/?q={urllib.parse.quote_plus(q)}"
-        req = urllib.request.Request(ddg_url, headers={"User-Agent": "Mozilla/5.0 (compatible; Hermes-SourceBook/0.1)"})
-        with urllib.request.urlopen(req, timeout=12) as resp:  # noqa: S310
-            body = resp.read(512 * 1024).decode("utf-8", errors="replace")
+        raw, _, _ = runtime.safe_http_get(
+            ddg_url,
+            headers={"User-Agent": "Mozilla/5.0 (compatible; Hermes-SourceBook/0.1)"},
+            timeout=12.0,
+            max_bytes=512 * 1024,
+        )
+        body = raw.decode("utf-8", errors="replace")
         parser = _DDGResultParser()
         parser.feed(body)
         out = []
@@ -800,12 +797,15 @@ def discover_web_sources(query: str, *, limit: int = 8, ctx: Any = None) -> list
     except Exception:
         pass
 
-    # Secondary zero-key Wikipedia REST fallback for research resilience
     try:
         wiki_url = f"https://en.wikipedia.org/w/rest.php/v1/search/page?q={urllib.parse.quote_plus(q)}&limit={limit}"
-        req = urllib.request.Request(wiki_url, headers={"User-Agent": "Hermes-SourceBook/0.1 (+https://github.com/abundantbeing/sourcebook)"})
-        with urllib.request.urlopen(req, timeout=10) as resp:  # noqa: S310
-            wdata = json.loads(resp.read(256 * 1024).decode("utf-8", errors="replace"))
+        raw, _, _ = runtime.safe_http_get(
+            wiki_url,
+            headers={"User-Agent": "Hermes-SourceBook/0.1 (+https://github.com/abundantbeing/sourcebook)"},
+            timeout=10.0,
+            max_bytes=256 * 1024,
+        )
+        wdata = json.loads(raw.decode("utf-8", errors="replace"))
         out = []
         for page in (wdata.get("pages") or [])[:limit]:
             key = str(page.get("key") or "").strip()

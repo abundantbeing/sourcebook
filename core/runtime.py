@@ -731,10 +731,89 @@ def generate_image(
     return None
 
 
+def is_safe_http_url(url: str) -> bool:
+    from urllib.parse import urlparse
+
+    clean = str(url or "").strip()
+    parsed = urlparse(clean)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc or not parsed.hostname:
+        return False
+    try:
+        from tools.url_safety import is_safe_url
+
+        return bool(is_safe_url(clean))
+    except Exception:
+        return False
+
+
+def safe_http_get(
+    url: str,
+    *,
+    headers: Optional[dict[str, str]] = None,
+    timeout: float = 15.0,
+    max_bytes: int = 16 * 1024 * 1024,
+    max_redirects: int = 5,
+) -> tuple[bytes, dict[str, str], str]:
+    from urllib.parse import urljoin
+    import urllib.error
+    import urllib.request
+
+    current = str(url or "").strip()
+    if not is_safe_http_url(current):
+        raise ValueError(f"URL is invalid or blocked by SSRF policy: {current!r}")
+
+    req_headers = {"User-Agent": "Hermes-SourceBook/0.1 (+https://github.com/abundantbeing/sourcebook)"}
+    if headers:
+        req_headers.update(headers)
+
+    try:
+        from tools.url_safety import create_ssrf_safe_client, redirect_target_from_response
+    except Exception:
+        create_ssrf_safe_client = None
+        redirect_target_from_response = None
+
+    if create_ssrf_safe_client is not None:
+        with create_ssrf_safe_client(timeout=timeout, follow_redirects=False) as client:
+            for _ in range(max_redirects + 1):
+                if not is_safe_http_url(current):
+                    raise ValueError(f"URL is invalid or blocked by SSRF policy: {current!r}")
+                resp = client.get(current, headers=req_headers)
+                if getattr(resp, "is_redirect", False):
+                    nxt = redirect_target_from_response(resp) if redirect_target_from_response else None
+                    if not nxt:
+                        loc = (getattr(resp, "headers", {}) or {}).get("location")
+                        nxt = urljoin(current, str(loc)) if loc else ""
+                    if not nxt or not is_safe_http_url(nxt):
+                        raise ValueError(f"Redirect target blocked by SSRF policy: {nxt!r}")
+                    current = nxt
+                    continue
+                resp.raise_for_status()
+                raw = resp.content[:max_bytes]
+                hdrs = {str(k).lower(): str(v) for k, v in (resp.headers or {}).items()}
+                return raw, hdrs, str(getattr(resp, "url", current))
+        raise ValueError("Too many HTTP redirects")
+
+    class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req: Any, fp: Any, code: int, msg: str, hdrs: Any, newurl: str) -> Any:
+            resolved = urljoin(req.full_url, str(newurl))
+            if not is_safe_http_url(resolved):
+                raise ValueError(f"Redirect target blocked by SSRF policy: {resolved!r}")
+            return super().redirect_request(req, fp, code, msg, hdrs, resolved)
+
+    opener = urllib.request.build_opener(_SafeRedirectHandler())
+    req = urllib.request.Request(current, headers=req_headers)
+    with opener.open(req, timeout=timeout) as resp:
+        final_url = str(resp.geturl() or current)
+        if not is_safe_http_url(final_url):
+            raise ValueError(f"Redirect target blocked by SSRF policy: {final_url!r}")
+        raw = resp.read(max_bytes)
+        hdrs = {str(k).lower(): str(v) for k, v in (resp.headers or {}).items()}
+        return raw, hdrs, final_url
+
+
 def fetch_image_bytes(image_ref: str) -> Optional[tuple[bytes, str]]:
     """Resolve an image reference (local path, data URI, or safe HTTPS URL) into (bytes, ext)."""
     import base64
-    import urllib.request
 
     ref = str(image_ref or "").strip()
     if not ref:
@@ -746,16 +825,7 @@ def fetch_image_bytes(image_ref: str) -> Optional[tuple[bytes, str]]:
             ext = "jpeg" if "jpeg" in head or "jpg" in head else ("webp" if "webp" in head else "png")
             return raw, ext
         if ref.startswith(("http://", "https://")):
-            try:
-                from tools.url_safety import is_safe_url
-
-                if not is_safe_url(ref):
-                    return None
-            except Exception:
-                return None
-            req = urllib.request.Request(ref, headers={"User-Agent": "Hermes-SourceBook/0.1"})
-            with urllib.request.urlopen(req, timeout=25) as resp:  # noqa: S310
-                raw = resp.read(20 * 1024 * 1024)
+            raw, _, _ = safe_http_get(ref, headers={"User-Agent": "Hermes-SourceBook/0.1"}, timeout=25.0, max_bytes=20 * 1024 * 1024)
             ext = "jpeg" if raw.startswith(b"\xff\xd8\xff") else "png"
             return raw, ext
         p = Path(ref).expanduser()

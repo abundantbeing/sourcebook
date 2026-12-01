@@ -329,7 +329,7 @@ def test_register_matches_plugin_yaml_and_pre_llm_call(isolated_data_dir: Path) 
             self.commands: dict[str, Any] = {}
             self.aux_tasks: list[str] = []
             self.rpcs: list[str] = []
-            self.skills: list[str] = []
+            self.skills: list[tuple[str, Path]] = []
 
         def register_auxiliary_task(self, name: str, **kw: Any) -> None:
             self.aux_tasks.append(name)
@@ -347,7 +347,7 @@ def test_register_matches_plugin_yaml_and_pre_llm_call(isolated_data_dir: Path) 
             self.rpcs.append(name)
 
         def register_skill(self, name: str, path: Path) -> None:
-            self.skills.append(name)
+            self.skills.append((name, path))
 
     ctx = FakeCtx()
     sourcebook.register(ctx)
@@ -357,6 +357,10 @@ def test_register_matches_plugin_yaml_and_pre_llm_call(isolated_data_dir: Path) 
     assert "sourcebook" in ctx.commands
     assert "sourcebook_chat" in ctx.aux_tasks
     assert "sourcebook_audio" in ctx.aux_tasks
+    skill_names = {name for name, _ in ctx.skills}
+    assert {"research-notebook", "slide-deck-craft"}.issubset(skill_names)
+    for _, spath in ctx.skills:
+        assert spath.name == "SKILL.md" and spath.is_file()
 
     nb = sourcebook.store.create_notebook("Bound Session")
     sourcebook.store.add_source(nb["id"], "Notes", "Quantum error correction uses surface codes with logical error rates below 1%.", kind="text")
@@ -599,7 +603,14 @@ def test_spoken_podcast_interrupt_followup_audio(isolated_data_dir: Path, monkey
 
 
 def test_deep_research_auto_ingest_and_briefing(isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import types
     import sourcebook
+
+    fake_tools = types.ModuleType("tools")
+    fake_safety = types.ModuleType("tools.url_safety")
+    fake_safety.is_safe_url = lambda u: str(u).startswith("https://")
+    monkeypatch.setitem(sys.modules, "tools", fake_tools)
+    monkeypatch.setitem(sys.modules, "tools.url_safety", fake_safety)
 
     nb = sourcebook.store.create_notebook("Deep Research Lab")
     monkeypatch.setattr(
@@ -658,7 +669,7 @@ def test_visual_pdf_page_preview_with_highlight(isolated_data_dir: Path) -> None
 
 
 def test_cross_notebook_search_and_hermes_memory_bridge(isolated_data_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    import sourcebook
+    sourcebook = _load_sourcebook_pkg()
 
     monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes_home"))
     monkeypatch.setattr(sourcebook.runtime, "_probe_tool", lambda name: False)
@@ -673,6 +684,23 @@ def test_cross_notebook_search_and_hermes_memory_bridge(isolated_data_dir: Path,
     scoped_hits = sourcebook.store.search_all_notebooks("OAuth tokens redacted", nb_filter=nb1["id"])
     assert all(h["notebook_id"] == nb1["id"] for h in scoped_hits)
 
+    with pytest.raises(ValueError, match="Hermes memory is disabled"):
+        sourcebook.save_to_memory(
+            nb1["id"],
+            "WAL snapshot isolation maintains 6 ms p95 latency under mixed workloads [[c:s_123456:0]].",
+            title="WAL Latency",
+            citations=[f"{s1['id']}:0"],
+        )
+    assert not (tmp_path / "hermes_home" / "memories" / "MEMORY.md").exists()
+
+    dispatched: list[tuple[str, dict[str, Any]]] = []
+    monkeypatch.setattr(sourcebook.runtime, "_probe_tool", lambda name: name == "memory")
+
+    def fake_memory_dispatch(tool_name: str, args: dict[str, Any], ctx: Any = None) -> str:
+        dispatched.append((tool_name, args))
+        return json.dumps({"success": True, "message": "Saved via native memory tool"})
+
+    monkeypatch.setattr(sourcebook.runtime, "dispatch_tool", fake_memory_dispatch)
     mem_res = sourcebook.save_to_memory(
         nb1["id"],
         "WAL snapshot isolation maintains 6 ms p95 latency under mixed workloads [[c:s_123456:0]].",
@@ -680,12 +708,75 @@ def test_cross_notebook_search_and_hermes_memory_bridge(isolated_data_dir: Path,
         citations=[f"{s1['id']}:0"],
     )
     assert mem_res["saved"] is True
-    mem_file = tmp_path / "hermes_home" / "memories" / "MEMORY.md"
-    assert mem_file.is_file()
-    txt = mem_file.read_text(encoding="utf-8")
-    assert "[SourceBook · Alpha Storage]" in txt
-    assert "WAL.md" in txt
-    assert "[[c:" not in txt
+    assert mem_res["backend"] == "hermes_memory_tool"
+    assert dispatched and dispatched[0][0] == "memory"
+    saved_txt = dispatched[0][1]["operations"][0]["content"]
+    assert "[SourceBook · Alpha Storage]" in saved_txt
+    assert "WAL.md" in saved_txt
+    assert "[[c:" not in saved_txt
+
+
+def test_ssrf_redirect_and_fail_closed_url_guard(isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import http.server
+    import threading
+    import types
+
+    sourcebook = _load_sourcebook_pkg()
+    monkeypatch.delitem(sys.modules, "tools.url_safety", raising=False)
+    monkeypatch.delitem(sys.modules, "tools", raising=False)
+
+    class _BlockToolsSafety:
+        def find_spec(self, fullname: str, path: Any = None, target: Any = None) -> Any:
+            if fullname == "tools" or fullname == "tools.url_safety":
+                raise ImportError("tools.url_safety disabled")
+            return None
+
+    blocker = _BlockToolsSafety()
+    sys.meta_path.insert(0, blocker)
+    try:
+        assert sourcebook.ingest._is_url_safe("https://example.com/article") is False
+        assert sourcebook.runtime.is_safe_http_url("http://127.0.0.1/private") is False
+    finally:
+        sys.meta_path.remove(blocker)
+
+    class _Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            if self.path == "/start":
+                self.send_response(302)
+                self.send_header("Location", f"http://127.0.0.1:{self.server.server_port}/private")
+                self.end_headers()
+                return
+            if self.path == "/private":
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain")
+                self.end_headers()
+                self.wfile.write(b"PRIVATE-REDIRECT-TARGET")
+                return
+            self.send_response(404)
+            self.end_headers()
+
+        def log_message(self, format: str, *args: Any) -> None:
+            return
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    port = srv.server_port
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+
+    fake_tools = types.ModuleType("tools")
+    fake_safety = types.ModuleType("tools.url_safety")
+    fake_safety.is_safe_url = lambda u: "/start" in str(u) and "/private" not in str(u)
+    monkeypatch.setitem(sys.modules, "tools", fake_tools)
+    monkeypatch.setitem(sys.modules, "tools.url_safety", fake_safety)
+    monkeypatch.setattr(sourcebook.runtime, "_probe_tool", lambda name: False)
+
+    try:
+        with pytest.raises(ValueError, match="blocked by SSRF policy"):
+            sourcebook.ingest.extract_url(f"http://127.0.0.1:{port}/start")
+        assert sourcebook.runtime.fetch_image_bytes(f"http://127.0.0.1:{port}/start") is None
+    finally:
+        srv.shutdown()
+        srv.server_close()
 
 
 def test_desktop_bundle_passes_syntax_and_house_lint() -> None:

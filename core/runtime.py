@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import sys
 import threading
 from pathlib import Path
 from typing import Any, Optional
@@ -605,12 +606,26 @@ def save_to_hermes_memory(
     if not _probe_tool("memory"):
         raise ValueError("Hermes memory is disabled")
 
-    raw = dispatch_tool(
-        "memory",
-        {"target": tgt, "operations": [{"action": "add", "content": clean}]},
-        ctx=ctx,
-    )
+    tool_args = {"target": tgt, "operations": [{"action": "add", "content": clean}]}
+    raw = dispatch_tool("memory", tool_args, ctx=ctx)
     data = json.loads(raw) if isinstance(raw, str) else raw
+    if (
+        isinstance(data, dict)
+        and not (data.get("success") or data.get("staged"))
+        and "Memory is not available" in str(data.get("error") or "")
+    ):
+        mem_mod = sys.modules.get(_TOOL_MODULES.get("memory", ""))
+        loader = getattr(mem_mod, "load_on_disk_store", None) if mem_mod is not None else None
+        if callable(loader):
+            store = loader()
+            target_ctx = ctx or get_live_context()
+            if target_ctx is not None and hasattr(target_ctx, "dispatch_tool"):
+                raw = target_ctx.dispatch_tool("memory", tool_args, store=store)
+            else:
+                from tools.registry import registry
+
+                raw = registry.dispatch("memory", tool_args, store=store)
+            data = json.loads(raw) if isinstance(raw, str) else raw
     if isinstance(data, dict):
         if data.get("success") or data.get("staged"):
             return {

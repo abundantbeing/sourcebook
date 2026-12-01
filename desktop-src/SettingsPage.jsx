@@ -47,7 +47,7 @@ export function SettingsPage() {
     ['PDF extractor & previews', caps?.pymupdf ? 'PyMuPDF active (OCR + visual page previews)' : pdfStatus],
     ['DOCX extractor', caps?.python_docx ? 'python-docx active' : 'Built-in stdlib XML extractor'],
     ['Image generation', caps?.image_generate ? [caps.image_gen_provider, caps.image_gen_model].filter(Boolean).join(' · ') || 'Available for Slides & Infographics' : 'Not configured'],
-    ['Hermes Memory bridge', caps?.memory_tool ? 'Native Hermes memory tool active' : 'Direct profile MEMORY.md bridge active']
+    ['Hermes Memory bridge', caps?.memory_tool ? 'Native Hermes memory tool active' : 'Hermes memory is disabled']
   ]
 
   const setupCmd = (modelsInfo?.setup_commands || [

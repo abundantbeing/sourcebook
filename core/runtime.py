@@ -626,6 +626,7 @@ def save_to_hermes_memory(
 
                 raw = registry.dispatch("memory", tool_args, store=store)
             data = json.loads(raw) if isinstance(raw, str) else raw
+
     if isinstance(data, dict):
         if data.get("success") or data.get("staged"):
             return {
@@ -762,22 +763,33 @@ def safe_http_get(
             for _ in range(max_redirects + 1):
                 if not is_safe_http_url(current):
                     raise ValueError(f"URL is invalid or blocked by SSRF policy: {current!r}")
-                resp = client.get(current, headers=req_headers)
-                if getattr(resp, "is_redirect", False):
-                    loc = (getattr(resp, "headers", {}) or {}).get("location")
-                    if loc:
-                        nxt = urljoin(str(getattr(resp, "url", current)), str(loc))
-                    else:
-                        next_req = getattr(resp, "next_request", None)
-                        nxt = str(next_req.url) if next_req else ""
-                    if not nxt or not is_safe_http_url(nxt):
-                        raise ValueError(f"Redirect target blocked by SSRF policy: {nxt!r}")
-                    current = nxt
-                    continue
-                resp.raise_for_status()
-                raw = resp.content[:max_bytes]
-                hdrs = {str(k).lower(): str(v) for k, v in (resp.headers or {}).items()}
-                return raw, hdrs, str(getattr(resp, "url", current))
+                with client.stream("GET", current, headers=req_headers) as resp:
+                    if getattr(resp, "is_redirect", False):
+                        loc = (getattr(resp, "headers", {}) or {}).get("location")
+                        if loc:
+                            nxt = urljoin(str(getattr(resp, "url", current)), str(loc))
+                        else:
+                            next_req = getattr(resp, "next_request", None)
+                            nxt = str(next_req.url) if next_req else ""
+                        if not nxt or not is_safe_http_url(nxt):
+                            raise ValueError(f"Redirect target blocked by SSRF policy: {nxt!r}")
+                        current = nxt
+                        continue
+                    resp.raise_for_status()
+                    chunks: list[bytes] = []
+                    total = 0
+                    for part in resp.iter_bytes():
+                        if not part:
+                            continue
+                        need = max_bytes - total
+                        if need <= 0:
+                            break
+                        chunks.append(part[:need])
+                        total += len(chunks[-1])
+                        if total >= max_bytes:
+                            break
+                    hdrs = {str(k).lower(): str(v) for k, v in (resp.headers or {}).items()}
+                    return b"".join(chunks), hdrs, str(getattr(resp, "url", current))
         raise ValueError("Too many HTTP redirects")
 
     class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):

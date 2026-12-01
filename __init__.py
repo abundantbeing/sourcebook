@@ -724,6 +724,59 @@ def revise_artifact(
     return updated
 
 
+def expand_mindmap_node(
+    nb: str,
+    aid: str,
+    node_id: str,
+    prompt: str = "",
+    *,
+    ctx: Any = None,
+    progress: Any = None,
+) -> dict[str, Any]:
+    existing = store.get_artifact(nb, aid)
+    if not existing or existing.get("kind") != "mindmap":
+        raise FileNotFoundError(f"mind map {aid!r} not found")
+    spec = dict(existing.get("spec") or {})
+    root = spec.get("root") or {}
+    target = studio._find_mindmap_node(root, node_id)
+    if target is None:
+        raise ValueError(f"Mind map node {node_id!r} not found")
+
+    nb_meta = store.get_notebook(nb)
+    eff_source_ids = existing.get("source_ids") or None
+    eff_provider = nb_meta.get("provider") or ""
+    eff_model = nb_meta.get("model") or ""
+    lookup_query = " ".join(
+        p for p in [str(target.get("label") or ""), str(target.get("summary") or ""), (prompt or "").strip()] if p
+    ).strip()
+
+    if progress:
+        progress(f"Searching sources to expand '{target.get('label', node_id)}'...", 25)
+    packed, allowed, used_ids, _, _ = context_for(nb, lookup_query, eff_source_ids, mode="deep_find")
+    if progress:
+        progress(f"Synthesizing sub-branches for '{target.get('label', node_id)}'...", 65)
+    new_spec, cites, info = studio.expand_mindmap_branch(
+        spec,
+        node_id,
+        packed,
+        allowed | set(existing.get("citations") or []),
+        prompt=prompt,
+        provider=eff_provider or None,
+        model=eff_model or None,
+        ctx=ctx,
+    )
+    store.record_chunk_hits(nb, cites, surface="studio")
+    updated = store.update_artifact(
+        nb,
+        aid,
+        spec=new_spec,
+        source_ids=used_ids,
+        grounding={**(existing.get("grounding") or {}), **info},
+    )
+    runtime.broadcast_event("notebook.changed", {"nb": nb, "what": "artifacts"})
+    return updated
+
+
 def update_slide(
     nb: str,
     aid: str,

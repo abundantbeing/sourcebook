@@ -54,10 +54,13 @@ _BUILTINS = [
     StudioGenerator(
         kind="mindmap",
         label="Mind Map",
-        description="Interactive hierarchical concept map (depth <= 4, <= 60 nodes) with summaries and citations.",
+        description="Deep multi-layer concept map with cross-branch links, rich summaries, and clickable source citations.",
         instructions=(
-            "Build a clear hierarchical mind map: depth <= 4, <= 7 children per node, <= 60 total nodes, "
-            "concise node labels (<= 5 words), 1 to 2 sentence summary per node, and supporting cites."
+            "Build a thorough, multi-layer hierarchical mind map across ALL provided sources (depth 3 to 5 layers, "
+            "rich thematic branches and sub-branches, up to 90 total nodes for {depth} depth). "
+            "Keep node labels clear and readable (3 to 7 words), write substantive 2 to 4 sentence 'summary' explanations per node, "
+            "include 2 to 4 concrete 'key_points' on major nodes, and populate 'links' with meaningful cross-branch relationship edges "
+            "(from node id -> to node id with a short relationship label). Every node must include exact supporting chunk ids in 'cites'."
         ),
         schema_file="mindmap.json",
     ),
@@ -296,50 +299,83 @@ def _extractive_studio(
         }
     elif kind == "mindmap":
         children = []
-        for s_idx, (stitle, items) in enumerate(list(sources_grouped.items())[:5]):
+        max_sources = 18 if str(p.get("depth") or "standard") == "comprehensive" else 12
+        branch_items: list[tuple[str, str, list[dict[str, Any]]]] = []
+        for s_idx, (stitle, items) in enumerate(list(sources_grouped.items())[:max_sources]):
             by_head: dict[str, list[dict[str, Any]]] = {}
             for it in items:
                 by_head.setdefault(it["heading"] or stitle, []).append(it)
             sub_nodes = []
-            for h_idx, (hd, hitems) in enumerate(list(by_head.items())[:4]):
+            for h_idx, (hd, hitems) in enumerate(list(by_head.items())[:6]):
                 first = hitems[0]
-                label = " ".join(hd.split()[:5]) or f"Topic {h_idx + 1}"
+                label = _clip(hd, 46) or f"Topic {h_idx + 1}"
+                leaf_nodes = [
+                    {
+                        "id": f"n_{s_idx}_{h_idx}_{k}",
+                        "label": _clip(" ".join(x["sentence"].split()[:6]).rstrip(",.;:"), 44),
+                        "summary": _clip(x["sentence"], 380),
+                        "key_points": [_clip(x["sentence"], 220)],
+                        "cites": [x["chunk_id"]],
+                        "children": [],
+                    }
+                    for k, x in enumerate(hitems[1:5])
+                ]
                 sub_nodes.append(
                     {
                         "id": f"n_{s_idx}_{h_idx}",
                         "label": label,
-                        "summary": first["sentence"][:180],
-                        "cites": [first["chunk_id"]],
-                        "children": [
-                            {
-                                "id": f"n_{s_idx}_{h_idx}_{k}",
-                                "label": " ".join(x["sentence"].split()[:4]).rstrip(",.;:"),
-                                "summary": x["sentence"][:180],
-                                "cites": [x["chunk_id"]],
-                                "children": [],
-                            }
-                            for k, x in enumerate(hitems[1:3])
-                        ],
+                        "summary": " ".join(_clip(x["sentence"], 220) for x in hitems[:2]),
+                        "key_points": [_clip(x["sentence"], 180) for x in hitems[:3]],
+                        "cites": sorted({x["chunk_id"] for x in hitems[:4]}),
+                        "children": leaf_nodes,
                     }
                 )
+            branch_id = f"n_{s_idx}"
+            clean_title = re.sub(r"\.(md|markdown|txt|pdf|docx|csv|json|html)$", "", stitle, flags=re.IGNORECASE)
+            branch_summary = " ".join(_clip(it["sentence"], 220) for it in items[:2])
             children.append(
                 {
-                    "id": f"n_{s_idx}",
-                    "label": " ".join(stitle.replace(".md", "").replace(".txt", "").split()[:4]),
-                    "summary": items[0]["sentence"][:180],
-                    "cites": sorted({it["chunk_id"] for it in items[:2]}),
+                    "id": branch_id,
+                    "label": _clip(clean_title, 44),
+                    "summary": branch_summary,
+                    "key_points": [_clip(it["sentence"], 180) for it in items[:4]],
+                    "cites": sorted({it["chunk_id"] for it in items[:4]}),
                     "children": sub_nodes,
                 }
             )
+            branch_items.append((branch_id, clean_title, items))
+        links = []
+        for i in range(len(branch_items)):
+            id_a, _, items_a = branch_items[i]
+            toks_a = {w.lower() for it in items_a[:4] for w in re.findall(r"[a-zA-Z]{5,}", it["sentence"])}
+            for j in range(i + 1, len(branch_items)):
+                id_b, _, items_b = branch_items[j]
+                toks_b = {w.lower() for it in items_b[:4] for w in re.findall(r"[a-zA-Z]{5,}", it["sentence"])}
+                shared = sorted(toks_a & toks_b)
+                if shared:
+                    links.append(
+                        {
+                            "from": id_a,
+                            "to": id_b,
+                            "label": f"Shared: {', '.join(shared[:2])}",
+                            "cites": sorted({items_a[0]["chunk_id"], items_b[0]["chunk_id"]}),
+                        }
+                    )
+                if len(links) >= 10:
+                    break
+            if len(links) >= 10:
+                break
         spec = {
             "title": f"Concept Map: {focus[:48]}",
             "root": {
                 "id": "root",
-                "label": " ".join(focus.split()[:4]) or "Notebook",
-                "summary": facts[0]["sentence"][:180] if facts else "Notebook source map.",
-                "cites": [facts[0]["chunk_id"]] if facts else [],
+                "label": _clip(focus, 46) or "Notebook",
+                "summary": " ".join(_clip(f["sentence"], 210) for f in facts[:2]) if facts else "Notebook source map.",
+                "key_points": [_clip(f["sentence"], 180) for f in facts[:4]],
+                "cites": sorted({f["chunk_id"] for f in facts[:4]}) if facts else [],
                 "children": children,
             },
+            "links": links,
         }
     elif kind == "flashcards":
         cards = []
@@ -836,6 +872,7 @@ def run(
         "template": "briefing",
         "style": "deep_dive",
         "count": 8,
+        "depth": "standard",
         "focus": "the most important ideas",
         "audience": "general",
         "length": "standard",
@@ -937,6 +974,208 @@ def run(
     if media_files:
         grounding_info["_media_files"] = media_files
     return spec, sorted(valid_cites), grounding_info
+
+
+def _find_mindmap_node(node: dict[str, Any], target_id: str) -> Optional[dict[str, Any]]:
+    if not isinstance(node, dict):
+        return None
+    if str(node.get("id") or "") == str(target_id):
+        return node
+    for ch in node.get("children") or []:
+        found = _find_mindmap_node(ch, target_id)
+        if found is not None:
+            return found
+    return None
+
+
+def _collect_mindmap_ids(node: dict[str, Any], out: set[str]) -> None:
+    if not isinstance(node, dict):
+        return
+    if node.get("id"):
+        out.add(str(node["id"]))
+    for ch in node.get("children") or []:
+        _collect_mindmap_ids(ch, out)
+
+
+def expand_mindmap_branch(
+    spec: dict[str, Any],
+    node_id: str,
+    context: str,
+    allowed_ids: set[str],
+    *,
+    prompt: str = "",
+    provider: Optional[str] = None,
+    model: Optional[str] = None,
+    ctx: Any = None,
+) -> tuple[dict[str, Any], list[str], dict[str, Any]]:
+    """Expand a specific Mind Map node with grounded sub-branches and optional cross-links."""
+    import copy
+
+    new_spec = copy.deepcopy(spec or {})
+    root = new_spec.get("root")
+    if not isinstance(root, dict):
+        raise ValueError("Mind map has no root node")
+    target = _find_mindmap_node(root, node_id)
+    if target is None:
+        raise ValueError(f"Mind map node {node_id!r} not found")
+
+    existing_ids: set[str] = set()
+    _collect_mindmap_ids(root, existing_ids)
+    existing_child_labels = {
+        str(ch.get("label") or "").strip().lower()
+        for ch in (target.get("children") or [])
+        if isinstance(ch, dict)
+    }
+
+    added_children: list[dict[str, Any]] = []
+    added_links: list[dict[str, Any]] = []
+    model_meta: dict[str, str] = {}
+
+    if runtime.llm_available(ctx):
+        node_schema = {
+            "type": "object",
+            "$defs": {
+                "node": {
+                    "type": "object",
+                    "properties": {
+                        "id": {"type": "string"},
+                        "label": {"type": "string"},
+                        "summary": {"type": "string"},
+                        "key_points": {"type": "array", "items": {"type": "string"}},
+                        "cites": {"type": "array", "items": {"type": "string"}},
+                        "children": {"type": "array", "items": {"$ref": "#/$defs/node"}},
+                    },
+                    "required": ["id", "label", "summary", "cites"],
+                }
+            },
+            "properties": {
+                "children": {"type": "array", "items": {"$ref": "#/$defs/node"}},
+                "links": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "from": {"type": "string"},
+                            "to": {"type": "string"},
+                            "label": {"type": "string"},
+                            "cites": {"type": "array", "items": {"type": "string"}},
+                        },
+                        "required": ["from", "to", "label"],
+                    },
+                },
+            },
+            "required": ["children"],
+        }
+        steer = f" Focus specifically on: {prompt.strip()}." if prompt.strip() else ""
+        try:
+            parsed, meta = runtime.complete_json(
+                instructions=(
+                    f"Expand the mind map node '{target.get('label', '')}' ({target.get('summary', '')}) "
+                    f"into 3 to 6 detailed child branches (with nested sub-children when supported by the sources).{steer} "
+                    "Write 2 to 4 sentence grounded summaries per node, include concrete 'key_points', and cite ONLY valid chunk IDs in 'cites'. "
+                    f"Avoid duplicating existing child labels: {', '.join(sorted(existing_child_labels)) or 'none'}."
+                ),
+                input_blocks=[{"type": "text", "text": f"<sources>\n{context}\n</sources>"}],
+                json_schema=node_schema,
+                schema_name="sourcebook.mindmap_expand",
+                purpose="sourcebook.studio.mindmap.expand",
+                task="sourcebook_studio",
+                provider=provider or None,
+                model=model or None,
+                temperature=0.25,
+                ctx=ctx,
+            )
+            added_children = [ch for ch in (parsed.get("children") or []) if isinstance(ch, dict)]
+            added_links = [lk for lk in (parsed.get("links") or []) if isinstance(lk, dict)]
+            model_meta = meta
+        except Exception:
+            added_children = []
+
+    if not added_children:
+        chunks = _parse_packed_chunks(context)
+        facts = _extract_facts(chunks)
+        terms = [t.lower() for t in re.findall(r"[a-z0-9]{3,}", f"{target.get('label', '')} {prompt}")]
+        scored = []
+        for f in facts:
+            hay = f"{f['heading']} {f['sentence']}".lower()
+            hits = sum(1 for t in terms if t in hay)
+            scored.append((hits, f))
+        scored.sort(key=lambda x: x[0], reverse=True)
+        picked = [f for _, f in scored[:6]]
+        for idx, f in enumerate(picked):
+            lbl = _clip(f["heading"] or f["sentence"], 42)
+            if lbl.lower() in existing_child_labels:
+                lbl = _clip(" ".join(f["sentence"].split()[:6]), 42)
+            cid = f"{node_id}_x_{len(existing_ids) + idx + 1}"
+            while cid in existing_ids:
+                cid = f"{cid}_n"
+            existing_ids.add(cid)
+            added_children.append(
+                {
+                    "id": cid,
+                    "label": lbl,
+                    "summary": _clip(f["sentence"], 380),
+                    "key_points": [_clip(f["sentence"], 220)],
+                    "cites": [f["chunk_id"]],
+                    "children": [],
+                }
+            )
+
+    def _normalize_ids(node_list: list[dict[str, Any]], prefix: str) -> list[dict[str, Any]]:
+        cleaned: list[dict[str, Any]] = []
+        for idx, item in enumerate(node_list):
+            lbl = str(item.get("label") or "").strip()
+            if not lbl:
+                continue
+            raw_id = str(item.get("id") or f"{prefix}_{idx + 1}")
+            while raw_id in existing_ids:
+                raw_id = f"{prefix}_{len(existing_ids) + idx + 1}"
+            existing_ids.add(raw_id)
+            item_copy = dict(item)
+            item_copy["id"] = raw_id
+            if isinstance(item_copy.get("children"), list):
+                item_copy["children"] = _normalize_ids(item_copy["children"], raw_id)
+            else:
+                item_copy["children"] = []
+            cleaned.append(item_copy)
+        return cleaned
+
+    normalized = _normalize_ids(added_children, f"{node_id}_sub")
+    valid_cites: set[str] = set()
+    dropped_cites: set[str] = set()
+    normalized = _filter_spec_cites(normalized, allowed_ids, valid_cites, dropped_cites)
+    target_children = list(target.get("children") or [])
+    target_children.extend(normalized)
+    target["children"] = target_children
+
+    if added_links:
+        filtered_links = _filter_spec_cites(added_links, allowed_ids, valid_cites, dropped_cites)
+        cur_links = list(new_spec.get("links") or [])
+        cur_links.extend(filtered_links)
+        new_spec["links"] = cur_links
+
+    def _collect_all_cites(obj: Any, acc: set[str]) -> None:
+        if isinstance(obj, dict):
+            if isinstance(obj.get("cites"), list):
+                for cid in obj["cites"]:
+                    s = str(cid).strip()
+                    if s:
+                        acc.add(s)
+            for v in obj.values():
+                _collect_all_cites(v, acc)
+        elif isinstance(obj, list):
+            for item in obj:
+                _collect_all_cites(item, acc)
+
+    all_cites: set[str] = set()
+    _collect_all_cites(new_spec, all_cites)
+    info: dict[str, Any] = {
+        "dropped": sorted(dropped_cites),
+        "expanded_node": node_id,
+        "added_children": len(normalized),
+        **{k: v for k, v in model_meta.items() if v},
+    }
+    return new_spec, sorted(all_cites), info
 
 
 def export_artifact(artifact: dict[str, Any], fmt: str) -> tuple[str, str, str]:

@@ -7,6 +7,10 @@
         "id": { "type": "string" },
         "label": { "type": "string" },
         "summary": { "type": "string" },
+        "key_points": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
         "cites": { "type": "array", "items": { "type": "string" } },
         "children": {
           "type": "array",
@@ -14,11 +18,25 @@
         }
       },
       "required": ["id", "label"]
+    },
+    "link": {
+      "type": "object",
+      "properties": {
+        "from": { "type": "string" },
+        "to": { "type": "string" },
+        "label": { "type": "string" },
+        "cites": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["from", "to", "label"]
     }
   },
   "properties": {
     "title": { "type": "string" },
-    "root": { "$ref": "#/$defs/node" }
+    "root": { "$ref": "#/$defs/node" },
+    "links": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/link" }
+    }
   },
   "required": ["title", "root"]
 }

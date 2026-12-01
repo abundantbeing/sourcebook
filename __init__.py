@@ -27,18 +27,203 @@ logger = logging.getLogger("sourcebook")
 _RPC_SLOTS = threading.BoundedSemaphore(4)
 
 
-def context_for(nb: str, query: str, source_ids: Optional[list[str]] = None) -> tuple[str, set[str], list[str], list[dict[str, Any]], dict[str, str]]:
+_LOOKUP_INTENT_RE = re.compile(
+    r'("[^"]+"|\bfind\s+(?:all|every|any|where|mentions?)\b|\blook\s+for\b|\bsearch\s+for\b|\bwhich\s+(?:doc|docs|document|documents|file|files|source|sources|paper|papers)\b|\bwhere\s+(?:does|is|are|was|were)\b|\bexact(?:ly)?\b|\boccurrences?\b|\blist\s+(?:all|every)\b|[a-z0-9]+_[a-z0-9_]+|::|[a-zA-Z0-9_-]+\.[a-zA-Z]{2,4})',
+    re.IGNORECASE,
+)
+_QUOTED_PHRASE_RE = re.compile(r'"([^"]{2,})"')
+
+
+def _resolve_ask_mode(query: str, requested_mode: Optional[str]) -> str:
+    raw = str(requested_mode or "auto").strip().lower()
+    if raw in ("synthesis", "deep_find", "exact"):
+        return raw
+    if _LOOKUP_INTENT_RE.search(query or ""):
+        return "deep_find"
+    return "auto"
+
+
+def _expand_lookup_queries(
+    query: str,
+    *,
+    provider: Optional[str] = None,
+    model: Optional[str] = None,
+    ctx: Any = None,
+) -> list[str]:
+    queries: list[str] = []
+    seen: set[str] = set()
+
+    def _add(q: str) -> None:
+        cleaned = (q or "").strip()
+        low = cleaned.lower()
+        if cleaned and low not in seen:
+            seen.add(low)
+            queries.append(cleaned)
+
+    _add(query)
+    for m in _QUOTED_PHRASE_RE.finditer(query or ""):
+        _add(m.group(1))
+
+    if runtime.llm_available(ctx):
+        try:
+            schema = {
+                "type": "object",
+                "properties": {
+                    "queries": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                    }
+                },
+                "required": ["queries"],
+            }
+            parsed, _ = runtime.complete_json(
+                instructions=(
+                    "Extract 2 to 4 concise search queries (exact phrases, technical terms, entity names, and synonyms) "
+                    "to exhaustively locate every relevant passage across a multi-document research notebook."
+                ),
+                input_blocks=[{"type": "text", "text": query}],
+                json_schema=schema,
+                schema_name="sourcebook.lookup_queries",
+                purpose="sourcebook.chat.expand_queries",
+                task="sourcebook_chat",
+                provider=provider or None,
+                model=model or None,
+                temperature=0.0,
+                ctx=ctx,
+            )
+            for item in (parsed.get("queries") or [])[:4]:
+                _add(str(item))
+        except Exception:
+            pass
+    return queries[:5]
+
+
+def context_for_corpus(
+    nb: str,
+    query: str,
+    source_ids: Optional[list[str]] = None,
+    *,
+    budget_chars: Optional[int] = None,
+    max_chunks: int = 72,
+) -> tuple[str, set[str], list[str], list[dict[str, Any]], dict[str, str]]:
+    srcs = {s["id"]: s for s in store.list_sources(nb)}
+    ids = source_ids if source_ids is not None else [sid for sid, s in srcs.items() if s.get("enabled")]
+    if not ids:
+        raise ValueError("No active sources in this notebook. Add or enable at least one source.")
+    budget = int(budget_chars or runtime.get_config("context_budget_chars", 60000) or 60000)
+    titles = {sid: s["title"] for sid, s in srcs.items()}
+    all_c = store.all_chunks(nb, ids)
+    if sum(len(c["text"]) for c in all_c) <= budget:
+        packed, allowed = ground.pack(all_c, titles, budget_chars=budget)
+        return packed, allowed, ids, all_c, titles
+
+    by_src: dict[str, list[dict[str, Any]]] = {}
+    for c in all_c:
+        by_src.setdefault(c["source_id"], []).append(c)
+
+    hit_res = store.find_passages(
+        nb,
+        query or "overview summary key findings",
+        source_ids=ids,
+        mode="exhaustive",
+        limit=max_chunks,
+        per_source=4,
+    )
+    chosen: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    for c in hit_res["hits"]:
+        cid = str(c["id"])
+        if cid not in seen_ids:
+            seen_ids.add(cid)
+            chosen.append(c)
+
+    for sid in ids:
+        s_chunks = by_src.get(sid) or []
+        if not s_chunks:
+            continue
+        if any(c["source_id"] == sid for c in chosen):
+            continue
+        lead = s_chunks[0]
+        if str(lead["id"]) not in seen_ids:
+            seen_ids.add(str(lead["id"]))
+            chosen.append(lead)
+
+    per_src_cap = max(len(ids) * 2, max_chunks)
+    chosen = chosen[:per_src_cap]
+    eff_budget = max(budget, min(140000, len(ids) * 2600))
+    packed, allowed = ground.pack(chosen, titles, budget_chars=eff_budget)
+    return packed, allowed, ids, chosen, titles
+
+
+def context_for(
+    nb: str,
+    query: str,
+    source_ids: Optional[list[str]] = None,
+    *,
+    mode: str = "auto",
+) -> tuple[str, set[str], list[str], list[dict[str, Any]], dict[str, str]]:
     srcs = {s["id"]: s for s in store.list_sources(nb)}
     ids = source_ids if source_ids is not None else [sid for sid, s in srcs.items() if s.get("enabled")]
     if not ids:
         raise ValueError("No active sources in this notebook. Add or enable at least one source.")
     budget = int(runtime.get_config("context_budget_chars", 60000) or 60000)
-    chunks = store.all_chunks(nb, ids)
-    if sum(len(c["text"]) for c in chunks) > budget:
-        chunks = store.search(nb, query, ids, k=16, per_source=5)
     titles = {sid: s["title"] for sid, s in srcs.items()}
+    chunks = store.all_chunks(nb, ids)
+    eff_mode = str(mode or "auto").lower()
+
+    if eff_mode == "exact":
+        res = store.find_passages(nb, query, source_ids=ids, mode="exact", limit=48, per_source=8)
+        chunks = res["hits"]
+        packed, allowed = ground.pack(chunks, titles, budget_chars=budget)
+        return packed, allowed, ids, chunks, titles
+
+    if sum(len(c["text"]) for c in chunks) > budget:
+        target_limit = max(32, min(72, len(ids) * 3)) if eff_mode == "deep_find" else max(24, min(48, len(ids) * 2))
+        res = store.find_passages(
+            nb,
+            query,
+            source_ids=ids,
+            mode="exhaustive" if (eff_mode == "deep_find" or len(ids) >= 8) else "hybrid",
+            limit=target_limit,
+            per_source=6 if eff_mode == "deep_find" else 4,
+        )
+        chunks = res["hits"]
+        if not chunks:
+            chunks = store.search(nb, query, ids, k=20, per_source=4, allow_fallback=True)
     packed, allowed = ground.pack(chunks, titles, budget_chars=budget)
     return packed, allowed, ids, chunks, titles
+
+
+def _format_exact_passages_markdown(query: str, res: dict[str, Any]) -> tuple[str, list[str]]:
+    hits = res.get("hits") or []
+    scanned = int(res.get("sources_scanned") or 0)
+    matched = int(res.get("sources_matched") or 0)
+    total_occ = int(res.get("total_occurrences") or len(hits))
+    if not hits:
+        return (
+            f"No exact matches found for `{query}` across {scanned} active source{'s' if scanned != 1 else ''}.",
+            [],
+        )
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for h in hits:
+        grouped.setdefault(h.get("source_title") or h["source_id"], []).append(h)
+    lines = [
+        f"Found **{total_occ}** match{'es' if total_occ != 1 else ''} across **{matched}** of **{scanned}** active sources for `{query}`:",
+        "",
+    ]
+    cites: list[str] = []
+    for stitle, items in grouped.items():
+        lines.append(f"### {stitle}")
+        lines.append("")
+        for it in items:
+            cid = str(it["id"])
+            cites.append(cid)
+            page_lbl = f" (p.{it['page_start']})" if int(it.get("page_start") or 1) > 1 else ""
+            head_lbl = f" — {it['heading']}" if it.get("heading") else ""
+            snip = str(it.get("snippet") or "").replace("\n", " ").strip()
+            lines.append(f"- {snip}{head_lbl}{page_lbl} [[c:{cid}]]")
+        lines.append("")
+    return "\n".join(lines).strip(), cites
 
 
 def ask(
@@ -52,21 +237,203 @@ def ask(
     strict: Optional[bool] = None,
     provider: Optional[str] = None,
     model: Optional[str] = None,
+    mode: Optional[str] = None,
+    exact_regex: bool = False,
     extractive: bool = False,
     persist: bool = True,
     ctx: Any = None,
     progress: Any = None,
 ) -> dict[str, Any]:
     nb_meta = store.get_notebook(nb)
-    if progress:
-        progress("Searching active sources with hybrid retrieval...", 20)
-    packed, allowed, used_ids, chunks, titles = context_for(nb, text, source_ids)
+    srcs = {s["id"]: s for s in store.list_sources(nb)}
+    eff_source_ids = source_ids if source_ids is not None else [sid for sid, s in srcs.items() if s.get("enabled")]
+    if not eff_source_ids:
+        raise ValueError("No active sources in this notebook. Add or enable at least one source.")
+
     eff_persona = persona or nb_meta.get("persona", "default")
     eff_length = length or nb_meta.get("length", "standard")
     eff_strict = bool(nb_meta.get("strict", False) if strict is None else strict)
     eff_provider = provider if provider is not None else (nb_meta.get("provider") or "")
     eff_model = model if model is not None else (nb_meta.get("model") or "")
+    eff_mode = "exact" if exact_regex else _resolve_ask_mode(text, mode)
+    titles = {sid: s["title"] for sid, s in srcs.items()}
+
+    if eff_mode == "exact":
+        if progress:
+            progress(f"Scanning {len(eff_source_ids)} sources for exact matches...", 25)
+        exact_res = store.find_passages(
+            nb,
+            text,
+            source_ids=eff_source_ids,
+            mode="regex" if exact_regex else "exact",
+            regex=exact_regex,
+            limit=60,
+            per_source=10,
+        )
+        chunks = exact_res["hits"]
+        used_ids = eff_source_ids
+        chunks_by_id = {str(c["id"]): c for c in chunks}
+        if not chunks:
+            answer = f"No exact matches found for `{text}` across {exact_res['sources_scanned']} active sources."
+            cites = []
+            grounding_info = {"score": 1.0, "dropped": [], "refusal": True, "mode": "exact"}
+        elif extractive or not runtime.llm_available(ctx):
+            answer, cites = _format_exact_passages_markdown(text, exact_res)
+            answer, cites, grounding_info = ground.validate(answer, set(chunks_by_id.keys()))
+            grounding_info["mode"] = "exact"
+        else:
+            packed, allowed = ground.pack(chunks, titles, budget_chars=int(runtime.get_config("context_budget_chars", 60000) or 60000))
+            if progress:
+                progress(f"Summarizing {exact_res['total_hits']} exact matches...", 60)
+            system_prompt = ground.build_system_prompt(eff_persona, eff_length, strict=eff_strict)
+            msgs: list[dict[str, str]] = [
+                {
+                    "role": "system",
+                    "content": (
+                        f"{system_prompt}\n\n"
+                        f"EXACT SEARCH RESULTS ({exact_res['total_occurrences']} matches across {exact_res['sources_matched']}/{exact_res['sources_scanned']} sources):\n"
+                        "Group findings cleanly by source and cite every factual sentence with [[c:<chunk_id>]].\n\n"
+                        f"<sources>\n{packed}\n</sources>"
+                    ),
+                },
+                {"role": "user", "content": runtime.redact(text, force=True)},
+            ]
+            try:
+                raw_text, meta = runtime.complete_chat(
+                    msgs,
+                    purpose="sourcebook.chat.exact",
+                    task="sourcebook_chat",
+                    provider=eff_provider or None,
+                    model=eff_model or None,
+                    temperature=0.1,
+                    ctx=ctx,
+                )
+                answer, cites, grounding_info = ground.validate(raw_text, allowed)
+                grounding_info.update({k: v for k, v in meta.items() if v})
+                grounding_info["mode"] = "exact"
+            except runtime.ModelOverrideDeniedError:
+                raise
+            except Exception:
+                answer, cites = _format_exact_passages_markdown(text, exact_res)
+                answer, cites, grounding_info = ground.validate(answer, set(chunks_by_id.keys()))
+                grounding_info["mode"] = "exact"
+
+        claims = ground.verify_claims(answer, chunks_by_id, titles) if chunks else []
+        grounding_info["claims_supported"] = sum(1 for c in claims if c["verdict"] == "supported")
+        grounding_info["claims_partial"] = sum(1 for c in claims if c["verdict"] == "partial")
+        grounding_info["claims_unsupported"] = sum(1 for c in claims if c["verdict"] == "unsupported")
+        retrieval_meta = {
+            "mode": "exact",
+            "sources_scanned": len(eff_source_ids),
+            "sources_matched": exact_res["sources_matched"],
+            "chunks_used": len(chunks),
+            "exact_hits": exact_res["total_occurrences"],
+        }
+        store.record_chunk_hits(nb, cites, surface="chat")
+        if persist:
+            store.append_message(nb, "user", text)
+            store.append_message(
+                nb,
+                "assistant",
+                answer,
+                citations=cites,
+                grounding=grounding_info,
+                claims=claims,
+                retrieval=retrieval_meta,
+            )
+            runtime.broadcast_event("notebook.changed", {"nb": nb, "what": "messages"})
+        return {
+            "answer": answer,
+            "citations": cites,
+            "grounding": grounding_info,
+            "claims": claims,
+            "source_ids": used_ids,
+            "retrieval": retrieval_meta,
+        }
+
+    if progress:
+        progress(
+            f"Scanning {len(eff_source_ids)} active sources ({'deep multi-pass' if eff_mode == 'deep_find' else 'hybrid retrieval'})...",
+            20,
+        )
+
+    budget = int(runtime.get_config("context_budget_chars", 60000) or 60000)
+    all_nb_chunks = store.all_chunks(nb, eff_source_ids)
+    total_chars = sum(len(c["text"]) for c in all_nb_chunks)
+
+    if total_chars <= budget:
+        packed, allowed = ground.pack(all_nb_chunks, titles, budget_chars=budget)
+        used_ids = eff_source_ids
+        chunks = all_nb_chunks
+        exact_hit_total = 0
+    elif eff_mode == "deep_find":
+        queries = _expand_lookup_queries(
+            text,
+            provider=eff_provider or None,
+            model=eff_model or None,
+            ctx=ctx if not extractive else None,
+        )
+        merged: dict[str, dict[str, Any]] = {}
+        rank_scores: dict[str, float] = {}
+        exact_hit_total = 0
+        for q_idx, sub_q in enumerate(queries):
+            weight = 1.0 if q_idx == 0 else 0.78
+            exact_sub = store.find_passages(
+                nb,
+                sub_q,
+                source_ids=eff_source_ids,
+                mode="exact",
+                limit=40,
+                per_source=6,
+            )
+            for item in exact_sub["hits"]:
+                cid = str(item["id"])
+                exact_hit_total += int(item.get("match_count") or 1)
+                merged[cid] = item
+                rank_scores[cid] = rank_scores.get(cid, 0.0) + (3.0 + float(item.get("match_count") or 1)) * weight
+            ex_sub = store.find_passages(
+                nb,
+                sub_q,
+                source_ids=eff_source_ids,
+                mode="exhaustive",
+                limit=max(40, len(eff_source_ids) * 2),
+                per_source=5,
+            )
+            for pos, item in enumerate(ex_sub["hits"]):
+                cid = str(item["id"])
+                if cid not in merged:
+                    merged[cid] = item
+                rank_scores[cid] = rank_scores.get(cid, 0.0) + (2.0 / (1.0 + pos * 0.25)) * weight
+
+        ordered_chunks = [
+            merged[cid]
+            for cid, _ in sorted(rank_scores.items(), key=lambda kv: kv[1], reverse=True)
+        ]
+        if not ordered_chunks:
+            ordered_chunks = store.search(nb, text, eff_source_ids, k=24, per_source=4, allow_fallback=True)
+        chunks = ordered_chunks[: max(48, len(eff_source_ids) * 2)]
+        used_ids = eff_source_ids
+        packed, allowed = ground.pack(chunks, titles, budget_chars=max(budget, min(110000, len(eff_source_ids) * 2400)))
+    else:
+        packed, allowed, used_ids, chunks, titles = context_for(nb, text, eff_source_ids, mode=eff_mode)
+        exact_hit_total = sum(
+            int(c.get("match_count") or 0) for c in chunks if c.get("match_type") in ("exact", "regex")
+        )
+
     chunks_by_id = {str(c["id"]): c for c in chunks}
+    matched_source_ids = {str(c["source_id"]) for c in chunks if c.get("match_type") != "fallback"}
+    if total_chars <= budget:
+        matched_source_ids = set(used_ids)
+
+    corpus_summary_note = ""
+    if total_chars > budget and len(eff_source_ids) > 10:
+        unseen_titles = [titles[sid] for sid in eff_source_ids if sid not in matched_source_ids]
+        if unseen_titles:
+            corpus_summary_note = (
+                f"\n\nCorpus scan status: {len(matched_source_ids)}/{len(eff_source_ids)} active sources produced direct passage hits. "
+                f"Sources with no direct hits for this query: {', '.join(unseen_titles[:18])}"
+                + ("..." if len(unseen_titles) > 18 else "")
+            )
 
     answer: str
     cites: list[str]
@@ -75,12 +442,14 @@ def ask(
     if extractive or not runtime.llm_available(ctx):
         if progress:
             progress("Synthesizing extractive answer...", 60)
-        ranked = store.search(nb, text, used_ids, k=10, per_source=4) or chunks[:10]
-        answer, cites, grounding_info = ground.extractive_answer(text, ranked, titles, strict=eff_strict)
+        ranked = chunks[:16] if eff_mode == "deep_find" else (store.search(nb, text, used_ids, k=14, per_source=4) or chunks[:14])
+        answer, cites, grounding_info = ground.extractive_answer(
+            text, ranked, titles, strict=eff_strict, max_picks=10 if eff_mode == "deep_find" else 6
+        )
     else:
         system_prompt = ground.build_system_prompt(eff_persona, eff_length, strict=eff_strict)
-        msgs: list[dict[str, str]] = [
-            {"role": "system", "content": f"{system_prompt}\n\n<sources>\n{packed}\n</sources>"}
+        msgs = [
+            {"role": "system", "content": f"{system_prompt}{corpus_summary_note}\n\n<sources>\n{packed}\n</sources>"}
         ]
         for h in (history or [])[-8:]:
             if h.get("role") in ("user", "assistant") and h.get("content"):
@@ -107,8 +476,10 @@ def ask(
         except runtime.ModelOverrideDeniedError:
             raise
         except Exception:
-            ranked = store.search(nb, text, used_ids, k=10, per_source=4) or chunks[:10]
-            answer, cites, grounding_info = ground.extractive_answer(text, ranked, titles, strict=eff_strict)
+            ranked = chunks[:14] or store.search(nb, text, used_ids, k=14, per_source=4)
+            answer, cites, grounding_info = ground.extractive_answer(
+                text, ranked, titles, strict=eff_strict, max_picks=10 if eff_mode == "deep_find" else 6
+            )
 
     if progress:
         progress("Verifying claims and citations...", 92, partial_text=answer)
@@ -116,11 +487,26 @@ def ask(
     grounding_info["claims_supported"] = sum(1 for c in claims if c["verdict"] == "supported")
     grounding_info["claims_partial"] = sum(1 for c in claims if c["verdict"] == "partial")
     grounding_info["claims_unsupported"] = sum(1 for c in claims if c["verdict"] == "unsupported")
+    retrieval_meta = {
+        "mode": eff_mode,
+        "sources_scanned": len(eff_source_ids),
+        "sources_matched": len(matched_source_ids),
+        "chunks_used": len(allowed),
+        "exact_hits": exact_hit_total,
+    }
     store.record_chunk_hits(nb, cites, surface="chat")
 
     if persist:
         store.append_message(nb, "user", text)
-        store.append_message(nb, "assistant", answer, citations=cites, grounding=grounding_info, claims=claims)
+        store.append_message(
+            nb,
+            "assistant",
+            answer,
+            citations=cites,
+            grounding=grounding_info,
+            claims=claims,
+            retrieval=retrieval_meta,
+        )
         runtime.broadcast_event("notebook.changed", {"nb": nb, "what": "messages"})
 
     return {
@@ -129,6 +515,7 @@ def ask(
         "grounding": grounding_info,
         "claims": claims,
         "source_ids": used_ids,
+        "retrieval": retrieval_meta,
     }
 
 
@@ -734,21 +1121,47 @@ def register(ctx: Any) -> None:
         toolset="sourcebook",
         schema={
             "name": "sourcebook_search",
-            "description": "Hybrid semantic + BM25 search across a SourceBook notebook's enabled sources (or pass notebook='all' to search across EVERY notebook). Returns ranked chunks with IDs to cite using ::cite{nb=\"...\" chunk=\"...\"}.",
+            "description": (
+                "Search across a SourceBook notebook's enabled sources (or pass notebook='all' for cross-notebook search). "
+                "Supports mode='hybrid' (semantic + BM25), 'exact' (literal substring/phrase lookup), 'regex' (regular expression), "
+                "or 'exhaustive' (balanced multi-source sweep across 40+ documents). Returns ranked chunks and citation IDs."
+            ),
             "parameters": {
                 "type": "object",
                 "properties": {
                     "notebook": {"type": "string", "description": "Notebook ID (nb_...) or 'all' for cross-notebook search"},
-                    "query": {"type": "string", "description": "Search query"},
-                    "k": {"type": "integer", "default": 8, "minimum": 1, "maximum": 24},
+                    "query": {"type": "string", "description": "Search query or literal phrase/regex pattern"},
+                    "mode": {
+                        "type": "string",
+                        "enum": ["hybrid", "exact", "regex", "exhaustive"],
+                        "default": "hybrid",
+                    },
+                    "source_ids": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Optional list of source IDs to restrict search to",
+                    },
+                    "k": {"type": "integer", "default": 12, "minimum": 1, "maximum": 50},
                 },
                 "required": ["notebook", "query"],
             },
         },
         handler=lambda args, **kw: json.dumps(
-            store.search_all_notebooks(args["query"], limit=int(args.get("k", 12)))
+            store.search_all_notebooks(
+                args["query"],
+                limit=int(args.get("k", 16)),
+                mode=str(args.get("mode") or "hybrid"),
+                regex=str(args.get("mode") or "").lower() == "regex",
+            )
             if str(args.get("notebook", "")).strip().lower() in ("all", "*", "")
-            else store.search(args["notebook"], args["query"], k=int(args.get("k", 8))),
+            else store.find_passages(
+                args["notebook"],
+                args["query"],
+                source_ids=args.get("source_ids"),
+                mode=str(args.get("mode") or "hybrid"),
+                regex=str(args.get("mode") or "").lower() == "regex",
+                limit=int(args.get("k", 12)),
+            ),
             ensure_ascii=False,
         ),
     )
@@ -884,7 +1297,7 @@ def register(ctx: Any) -> None:
         srcs = {s["id"]: s for s in store.list_sources(nb_id) if s.get("enabled")}
         if not srcs:
             return None
-        chunks = store.search(nb_id, query, source_ids=list(srcs.keys()), k=6, per_source=3)
+        chunks = store.search(nb_id, query, source_ids=list(srcs.keys()), k=8, per_source=3, allow_fallback=False)
         if not chunks:
             return None
         titles = {sid: s["title"] for sid, s in srcs.items()}

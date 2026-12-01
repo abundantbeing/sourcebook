@@ -815,14 +815,20 @@ export function StudioPanel({
                 </div>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {inspectTarget.params?.target_minutes ? <span className="sb-kind-tag">Duration: ~{inspectTarget.params.target_minutes} min</span> : null}
+                {inspectTarget.params?.depth ? <span className="sb-kind-tag">Depth: {inspectTarget.params.depth}</span> : null}
+                {inspectTarget.params?.difficulty ? <span className="sb-kind-tag">Difficulty: {inspectTarget.params.difficulty}</span> : null}
+                {inspectTarget.params?.template && inspectTarget.kind === 'report' ? <span className="sb-kind-tag">Template: {inspectTarget.params.template}</span> : null}
                 {inspectTarget.params?.deck_format ? <span className="sb-kind-tag">Format: {inspectTarget.params.deck_format}</span> : null}
                 {inspectTarget.params?.deck_purpose ? <span className="sb-kind-tag">Style: {inspectTarget.params.deck_purpose}</span> : null}
                 {inspectTarget.params?.language ? <span className="sb-kind-tag">Lang: {inspectTarget.params.language}</span> : null}
-                {inspectTarget.params?.include_images ? (
-                  <span className="sb-kind-tag">ImageGen: {inspectTarget.params.image_mode || 'on'}</span>
-                ) : (
-                  <span className="sb-kind-tag">Native Vector Slides</span>
-                )}
+                {inspectTarget.kind === 'slides' ? (
+                  inspectTarget.params?.include_images ? (
+                    <span className="sb-kind-tag">ImageGen: {inspectTarget.params.image_mode || 'on'}</span>
+                  ) : (
+                    <span className="sb-kind-tag">Native Vector Slides</span>
+                  )
+                ) : null}
               </div>
               <div>
                 <div className="sb-label" style={{ marginBottom: 6 }}>Included Sources ({sourceNamesForArtifact(inspectTarget).length})</div>

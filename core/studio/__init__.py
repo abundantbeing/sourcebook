@@ -290,7 +290,7 @@ def _extractive_studio(
         item_cap = 8 if is_deep else 5
         lines = [f"# {tpl.replace('_', ' ').title()}: {focus}", ""]
         if revision_prompt:
-            lines.append(f"*Focused revision: {revision_prompt}*", "")
+            lines.extend([f"*Focused revision: {revision_prompt}*", ""])
         if facts:
             lines.append("## Executive Summary")
             for f in facts[: (5 if is_deep else 3)]:

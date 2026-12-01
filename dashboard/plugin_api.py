@@ -95,9 +95,59 @@ async def search_all(
     q: str = Query(..., min_length=1),
     nb: Optional[str] = Query(None),
     limit: int = Query(24, ge=1, le=50),
+    mode: str = Query("hybrid"),
+    regex: bool = Query(False),
+    case_sensitive: bool = Query(False),
+    source_ids: Optional[str] = Query(None),
 ) -> list[dict[str, Any]]:
     try:
-        return store.search_all_notebooks(q, limit=limit, nb_filter=nb or None)
+        src_list = [s.strip() for s in source_ids.split(",") if s.strip()] if source_ids else None
+        return store.search_all_notebooks(
+            q,
+            limit=limit,
+            nb_filter=nb or None,
+            mode=mode,
+            regex=regex,
+            case_sensitive=case_sensitive,
+            source_ids=src_list,
+        )
+    except Exception as exc:
+        raise _http_err(exc)
+
+
+class FindPassagesBody(BaseModel):
+    query: str
+    mode: str = "hybrid"
+    regex: bool = False
+    case_sensitive: bool = False
+    source_ids: Optional[list[str]] = None
+    limit: int = 60
+    per_source: int = 8
+
+
+@router.post("/notebooks/{nb}/find")
+async def find_passages_route(nb: str, body: FindPassagesBody) -> dict[str, Any]:
+    try:
+        store.get_notebook(nb)
+        return store.find_passages(
+            nb,
+            body.query,
+            source_ids=body.source_ids,
+            mode=body.mode,
+            regex=body.regex,
+            case_sensitive=body.case_sensitive,
+            limit=max(1, min(120, int(body.limit))),
+            per_source=max(1, min(20, int(body.per_source))),
+        )
+    except Exception as exc:
+        raise _http_err(exc)
+
+
+@router.get("/notebooks/{nb}/sources/outline")
+async def sources_outline(nb: str) -> list[dict[str, Any]]:
+    try:
+        store.get_notebook(nb)
+        return store.corpus_outline(nb)
     except Exception as exc:
         raise _http_err(exc)
 
@@ -522,6 +572,8 @@ class AskBody(BaseModel):
     strict: Optional[bool] = None
     provider: Optional[str] = None
     model: Optional[str] = None
+    mode: Optional[str] = None
+    exact_regex: bool = False
     extractive: bool = False
 
 
@@ -542,6 +594,8 @@ async def ask_notebook(nb: str, body: AskBody) -> dict[str, Any]:
             strict=body.strict,
             provider=body.provider,
             model=body.model,
+            mode=body.mode,
+            exact_regex=body.exact_regex,
             extractive=body.extractive,
             progress=progress,
         ),
@@ -789,6 +843,34 @@ async def revise_artifact_route(nb: str, aid: str, body: ReviseArtifactBody) -> 
         ),
         nb=nb,
         kind="revise",
+    )
+
+
+class ExpandMindMapBody(BaseModel):
+    node_id: str
+    prompt: str = ""
+
+
+@router.post("/notebooks/{nb}/artifacts/{aid}/mindmap/expand")
+async def expand_mindmap_route(nb: str, aid: str, body: ExpandMindMapBody) -> dict[str, Any]:
+    try:
+        art = store.get_artifact(nb, aid)
+        if not art or art.get("kind") != "mindmap":
+            raise HTTPException(status_code=404, detail="mind map not found")
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise _http_err(exc)
+    return jobs.spawn(
+        lambda progress: sourcebook.expand_mindmap_node(
+            nb,
+            aid,
+            body.node_id,
+            body.prompt,
+            progress=progress,
+        ),
+        nb=nb,
+        kind="mindmap_expand",
     )
 
 

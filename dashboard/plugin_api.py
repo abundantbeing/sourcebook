@@ -226,7 +226,7 @@ class PatchSourceBody(BaseModel):
 
 class SyncPathBody(BaseModel):
     path: str
-    max_files: int = 40
+    max_files: int = 200
 
 
 class DiscoverBody(BaseModel):
@@ -271,7 +271,7 @@ async def add_source(nb: str, body: NewSourceBody) -> dict[str, Any]:
 @router.post("/notebooks/{nb}/sources/sync-path")
 async def sync_local_path(nb: str, body: SyncPathBody) -> dict[str, Any]:
     try:
-        res = ingest.ingest_local_path(nb, body.path, max_files=max(1, min(100, body.max_files)))
+        res = ingest.ingest_local_path(nb, body.path, max_files=max(1, min(500, body.max_files)))
         runtime.broadcast_event("notebook.changed", {"nb": nb, "what": "sources"})
         return res
     except Exception as exc:

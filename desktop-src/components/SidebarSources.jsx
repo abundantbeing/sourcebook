@@ -66,6 +66,7 @@ export function SidebarSources({
   const [deepPct, setDeepPct] = useState(0)
   const [deepResult, setDeepResult] = useState(null)
   const [busyLabel, setBusyLabel] = useState('')
+  const [sourceFilter, setSourceFilter] = useState('')
   const fileRef = useRef(null)
   const folderRef = useRef(null)
   const cancelDeepRef = useRef(null)
@@ -81,6 +82,35 @@ export function SidebarSources({
 
   const enabledCount = sources.filter(s => s.enabled).length
   const allEnabled = sources.length > 0 && enabledCount === sources.length
+
+  const filterNeedle = sourceFilter.trim().toLowerCase()
+  const visibleSources = filterNeedle
+    ? sources.filter(
+        s =>
+          String(s.title || '').toLowerCase().includes(filterNeedle) ||
+          String(s.kind || '').toLowerCase().includes(filterNeedle)
+      )
+    : sources
+
+  async function enableOnlyMatching() {
+    if (!nbId || !sources.length || !visibleSources.length) return
+    const matchSet = new Set(visibleSources.map(s => s.id))
+    try {
+      await Promise.all(
+        sources
+          .filter(s => Boolean(s.enabled) !== matchSet.has(s.id))
+          .map(s =>
+            api(`/notebooks/${encodeURIComponent(nbId)}/sources/${encodeURIComponent(s.id)}`, {
+              method: 'PATCH',
+              body: { enabled: matchSet.has(s.id) }
+            })
+          )
+      )
+      await onRefresh()
+    } catch (err) {
+      onError?.(err.message || 'Could not update source selection.')
+    }
+  }
 
   async function toggleAll() {
     if (!nbId || !sources.length) return
@@ -140,7 +170,7 @@ export function SidebarSources({
       const dot = name.lastIndexOf('.')
       if (dot < 0) return false
       return SUPPORTED_FOLDER_EXTS.has(name.slice(dot))
-    }).slice(0, 40)
+    }).slice(0, 200)
 
     if (!filtered.length) {
       onError?.('No supported documents (PDF, DOCX, Markdown, CSV, JSON, code, images, audio) found in that folder.')
@@ -189,7 +219,7 @@ export function SidebarSources({
           try {
             const res = await api(`/notebooks/${encodeURIComponent(nbId)}/sources/sync-path`, {
               method: 'POST',
-              body: { path: picked.folder.path, max_files: 40 }
+              body: { path: picked.folder.path, max_files: 200 }
             })
             const count = res?.added?.length || 0
             sdk.host?.notify?.({
@@ -263,7 +293,7 @@ export function SidebarSources({
     try {
       const res = await api(`/notebooks/${encodeURIComponent(nbId)}/sources/sync-path`, {
         method: 'POST',
-        body: { path: folderPath.trim(), max_files: 40 }
+        body: { path: folderPath.trim(), max_files: 200 }
       })
       setModal(null)
       setFolderPath('')
@@ -612,6 +642,43 @@ export function SidebarSources({
             </div>
           </div>
 
+          {sources.length > 0 ? (
+            <div className="sb-src-filter-bar">
+              <div className="sb-src-filter-wrap">
+                <Icon name="Search" size={12} style={{ color: 'var(--ui-text-tertiary)', flexShrink: 0 }} />
+                <input
+                  className="sb-src-filter-input"
+                  value={sourceFilter}
+                  onChange={e => setSourceFilter(e.target.value)}
+                  placeholder={`Filter ${sources.length} sources...`}
+                  aria-label="Filter sources"
+                />
+                {sourceFilter ? (
+                  <button
+                    type="button"
+                    className="sb-btn sb-btn-ghost sb-btn-icon"
+                    style={{ width: 20, height: 20 }}
+                    onClick={() => setSourceFilter('')}
+                    aria-label="Clear source filter"
+                  >
+                    <Icon name="X" size={11} />
+                  </button>
+                ) : null}
+              </div>
+              {filterNeedle && visibleSources.length > 0 ? (
+                <button
+                  type="button"
+                  className="sb-btn"
+                  style={{ height: 24, padding: '0 7px', fontSize: 11 }}
+                  onClick={enableOnlyMatching}
+                  title="Enable only matching sources for chat and Studio"
+                >
+                  Only {visibleSources.length}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
           <div className="sb-src-list sb-scroll">
             {sources.length === 0 ? (
               <div className="sb-empty">
@@ -621,8 +688,16 @@ export function SidebarSources({
                   Add documents, YouTube videos, local folders, or discover web sources.
                 </div>
               </div>
+            ) : visibleSources.length === 0 ? (
+              <div className="sb-empty">
+                <Icon name="Search" size={20} />
+                <div style={{ fontWeight: 600, color: 'var(--ui-text-secondary)' }}>No matching sources</div>
+                <button type="button" className="sb-btn" onClick={() => setSourceFilter('')}>
+                  Clear filter
+                </button>
+              </div>
             ) : (
-              sources.map(src => {
+              visibleSources.map(src => {
                 const cov = covBySource[src.id]
                 const pct = cov && cov.total_chunks > 0 ? Math.round((cov.touched_chunks / cov.total_chunks) * 100) : 0
                 const canRefresh = Boolean(src.origin_path) || (typeof src.origin === 'string' && /^https?:\/\//i.test(src.origin))

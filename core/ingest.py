@@ -605,7 +605,7 @@ def ingest_local_path(
     nb: str,
     local_path: str,
     *,
-    max_files: int = 40,
+    max_files: int = 200,
     ctx: Any = None,
 ) -> dict[str, Any]:
     """Ingest a local file or recursively sync a local folder / Obsidian vault / codebase into the notebook."""

@@ -1539,6 +1539,9 @@ def register(ctx: Any) -> None:
             ),
         )
 
-    skill_dir = Path(__file__).parent / "skills" / "research-notebook"
-    if skill_dir.is_dir() and hasattr(ctx, "register_skill"):
-        ctx.register_skill("research-notebook", skill_dir)
+    skills_root = Path(__file__).parent / "skills"
+    if hasattr(ctx, "register_skill"):
+        for skill_name in ("research-notebook", "slide-deck-craft"):
+            skill_file = skills_root / skill_name / "SKILL.md"
+            if skill_file.is_file():
+                ctx.register_skill(skill_name, skill_file)

@@ -120,7 +120,7 @@ def pack(chunks: Iterable[dict[str, Any]], titles: dict[str, str], budget_chars:
 
 
 def _content_tokens(text: str) -> set[str]:
-    return {_stem(t) for t in _WORD_RE.findall(text.lower()) if t not in _STOPWORDS and len(t) >= 3}
+    return {_stem(t) for t in _WORD_RE.findall(text.lower()) if t not in _STOPWORDS and len(t) >= 2}
 
 
 def _bigrams(text: str) -> set[tuple[str, str]]:
@@ -287,34 +287,46 @@ def extractive_answer(
     titles: dict[str, str],
     *,
     strict: bool = False,
+    max_picks: int = 8,
 ) -> tuple[str, list[str], dict[str, Any]]:
     """Deterministic local synthesis over hybrid chunks when no LLM provider is configured."""
+    q_clean = (query or "").strip()
+    q_low = q_clean.lower()
     q_toks = _content_tokens(query)
+    raw_terms = [t.lower() for t in re.findall(r"\S+", q_clean) if len(t) >= 2 and t.lower() not in _STOPWORDS]
     scored: list[tuple[float, str, str, str]] = []
     for ch in chunks:
         cid = str(ch["id"])
         src_title = titles.get(str(ch.get("source_id") or ""), str(ch.get("source_id") or ""))
         for sent in _split_sentences(str(ch.get("text") or "")):
             cleaned = re.sub(r"^#+\s*", "", sent).strip()
-            if len(cleaned) < 28 or cleaned.startswith("|") or cleaned.startswith("<!--"):
+            if len(cleaned) < 20 or cleaned.startswith("|") or cleaned.startswith("<!--"):
                 continue
+            c_low = cleaned.lower()
             s_toks = _content_tokens(cleaned)
             overlap = len(q_toks & s_toks) if q_toks else 1
-            score = (overlap * 3.0) + (0.4 if any(ch.isdigit() for ch in cleaned) else 0.0)
+            literal_hits = sum(1 for term in raw_terms if term in c_low) if raw_terms else 0
+            phrase_bonus = 6.0 if (len(q_low) >= 4 and q_low in c_low) else 0.0
+            score = (
+                (overlap * 3.0)
+                + (literal_hits * 2.5)
+                + phrase_bonus
+                + (0.4 if any(ch.isdigit() for ch in cleaned) else 0.0)
+            )
             scored.append((score, cid, src_title, cleaned))
 
     scored.sort(key=lambda x: x[0], reverse=True)
     picked: list[tuple[str, str, str]] = []
     seen_text: set[str] = set()
     for sc, cid, stitle, sent in scored:
-        if strict and q_toks and sc < 1.0:
+        if strict and (q_toks or raw_terms) and sc < 1.0:
             continue
         key = sent[:80].lower()
         if key in seen_text:
             continue
         seen_text.add(key)
         picked.append((cid, stitle, sent))
-        if len(picked) >= 5:
+        if len(picked) >= max(5, max_picks):
             break
 
     if not picked:

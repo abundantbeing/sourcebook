@@ -12888,6 +12888,23 @@ function StudioPanel({
           /* @__PURE__ */ jsx18("div", { className: "sb-quote-box", style: { fontSize: 12 }, children: inspectTarget.params?.instructions || inspectTarget.params?.focus || "Default notebook synthesis" })
         ] }),
         /* @__PURE__ */ jsxs16("div", { style: { display: "flex", flexWrap: "wrap", gap: 6 }, children: [
+          inspectTarget.params?.target_minutes ? /* @__PURE__ */ jsxs16("span", { className: "sb-kind-tag", children: [
+            "Duration: ~",
+            inspectTarget.params.target_minutes,
+            " min"
+          ] }) : null,
+          inspectTarget.params?.depth ? /* @__PURE__ */ jsxs16("span", { className: "sb-kind-tag", children: [
+            "Depth: ",
+            inspectTarget.params.depth
+          ] }) : null,
+          inspectTarget.params?.difficulty ? /* @__PURE__ */ jsxs16("span", { className: "sb-kind-tag", children: [
+            "Difficulty: ",
+            inspectTarget.params.difficulty
+          ] }) : null,
+          inspectTarget.params?.template && inspectTarget.kind === "report" ? /* @__PURE__ */ jsxs16("span", { className: "sb-kind-tag", children: [
+            "Template: ",
+            inspectTarget.params.template
+          ] }) : null,
           inspectTarget.params?.deck_format ? /* @__PURE__ */ jsxs16("span", { className: "sb-kind-tag", children: [
             "Format: ",
             inspectTarget.params.deck_format
@@ -12900,10 +12917,10 @@ function StudioPanel({
             "Lang: ",
             inspectTarget.params.language
           ] }) : null,
-          inspectTarget.params?.include_images ? /* @__PURE__ */ jsxs16("span", { className: "sb-kind-tag", children: [
+          inspectTarget.kind === "slides" ? inspectTarget.params?.include_images ? /* @__PURE__ */ jsxs16("span", { className: "sb-kind-tag", children: [
             "ImageGen: ",
             inspectTarget.params.image_mode || "on"
-          ] }) : /* @__PURE__ */ jsx18("span", { className: "sb-kind-tag", children: "Native Vector Slides" })
+          ] }) : /* @__PURE__ */ jsx18("span", { className: "sb-kind-tag", children: "Native Vector Slides" }) : null
         ] }),
         /* @__PURE__ */ jsxs16("div", { children: [
           /* @__PURE__ */ jsxs16("div", { className: "sb-label", style: { marginBottom: 6 }, children: [

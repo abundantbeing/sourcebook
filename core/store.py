@@ -23,6 +23,13 @@ from typing import Any, Iterable, Optional
 _ID_RE = re.compile(r"^[a-z]+_[a-f0-9]{6,32}$")
 _CHUNK_ID_RE = re.compile(r"^[a-z]+_[a-f0-9]{6,32}:\d+$")
 _TOKEN_RE = re.compile(r"[^\W_]{2,}", re.UNICODE)
+_NON_CJK_TOKEN_RE = re.compile(
+    r"[^\W_\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3040-\u309f\u30a0-\u30ff\u31f0-\u31ff\uac00-\ud7af\u1100-\u11ff\u3130-\u318f]{2,}",
+    re.UNICODE,
+)
+_CJK_RUN_RE = re.compile(
+    r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3040-\u309f\u30a0-\u30ff\u31f0-\u31ff\uac00-\ud7af\u1100-\u11ff\u3130-\u318f]+"
+)
 _PAGE_MARKER_RE = re.compile(r"<!--\s*p:(\d+)\s*-->")
 _TIME_MARKER_RE = re.compile(r"<!--\s*t:(\d+)\s*-->")
 _METRIC_CLAIM_RE = re.compile(
@@ -80,11 +87,33 @@ def _stem_token(tok: str) -> str:
     return w
 
 
+def _cjk_tokens(text: str, *, include_unigrams: bool = True) -> list[str]:
+    out: list[str] = []
+    for run in _CJK_RUN_RE.findall(text or ""):
+        if len(run) == 1:
+            out.append(run)
+            continue
+        for i in range(len(run) - 1):
+            out.append(run[i : i + 2])
+        if include_unigrams:
+            out.extend(run)
+    return out
+
+
+def _fts_index_text(text: str) -> str:
+    if not text or not _CJK_RUN_RE.search(text):
+        return text or ""
+    segs = _cjk_tokens(text, include_unigrams=True)
+    return f"{text}\n{' '.join(segs)}" if segs else text
+
+
 def _hash_embed(text: str, dim: int = _VEC_DIM) -> bytes:
-    """Zero-dependency local semantic vector combining stemmed canonical tokens, bigrams, and char 4-grams."""
+    """Zero-dependency local semantic vector combining stemmed canonical tokens, bigrams, char 4-grams, and CJK n-grams."""
     vec = [0.0] * dim
-    raw_toks = [t.lower() for t in _TOKEN_RE.findall(text or "") if t.lower() not in _STOPWORDS]
+    raw_toks = [t.lower() for t in _NON_CJK_TOKEN_RE.findall(text or "") if t.lower() not in _STOPWORDS]
     stems = [_stem_token(t) for t in raw_toks]
+    cjk_bi = _cjk_tokens(text or "", include_unigrams=False)
+    cjk_uni = [ch for run in _CJK_RUN_RE.findall(text or "") for ch in run]
 
     def _add(feature: str, weight: float) -> None:
         h = hashlib.blake2b(feature.encode("utf-8", errors="ignore"), digest_size=4).digest()
@@ -100,6 +129,10 @@ def _hash_embed(text: str, dim: int = _VEC_DIM) -> bytes:
                 _add(f"g:{st[i:i+4]}", 0.45)
     for i in range(min(250, max(0, len(stems) - 1))):
         _add(f"b:{stems[i]}_{stems[i+1]}", 1.2)
+    for bg in cjk_bi[:400]:
+        _add(f"c2:{bg}", 2.0)
+    for ch in cjk_uni[:400]:
+        _add(f"c1:{ch}", 0.75)
 
     norm = math.sqrt(sum(v * v for v in vec)) or 1.0
     arr = array.array("f", (v / norm for v in vec))
@@ -259,7 +292,9 @@ def build_fts_query(raw: str, max_terms: int = 16) -> Optional[str]:
     """Turn arbitrary user input into a crash-proof FTS5 MATCH query."""
     if not raw or not isinstance(raw, str):
         return None
-    tokens = _TOKEN_RE.findall(raw)
+    latin_tokens = _NON_CJK_TOKEN_RE.findall(raw)
+    cjk_bi = _cjk_tokens(raw, include_unigrams=False)
+    tokens = [*cjk_bi, *latin_tokens] if cjk_bi else [*latin_tokens, *_cjk_tokens(raw, include_unigrams=True)]
     if not tokens:
         return None
     non_stop = [t for t in tokens if t.lower() not in _STOPWORDS]
@@ -544,7 +579,7 @@ def _index_source_rows(con: sqlite3.Connection, src_id: str, parts: list[dict[st
         )
         con.execute(
             "INSERT INTO chunks_fts(id, source_id, text, heading) VALUES(?,?,?,?)",
-            (cid, src_id, p["text"], p["heading"]),
+            (cid, src_id, _fts_index_text(p["text"]), _fts_index_text(p["heading"])),
         )
         vec_blob = _hash_embed(f"{p['heading']}\n{p['text']}")
         con.execute(
@@ -561,6 +596,27 @@ def _index_source_rows(con: sqlite3.Connection, src_id: str, parts: list[dict[st
 
 def _ensure_vectors_and_claims(con: sqlite3.Connection) -> None:
     """Backfill chunk_vectors and claims automatically for older notebooks created prior to hybrid search."""
+    schema_ver = con.execute("PRAGMA user_version").fetchone()[0]
+    if schema_ver < 2:
+        cjk_rows = con.execute("SELECT id, source_id, heading, text FROM chunks").fetchall()
+        changed_cjk = False
+        for r in cjk_rows:
+            combined = f"{r['heading']}\n{r['text']}"
+            if _CJK_RUN_RE.search(combined):
+                con.execute("DELETE FROM chunks_fts WHERE id=?", (r["id"],))
+                con.execute(
+                    "INSERT INTO chunks_fts(id, source_id, text, heading) VALUES(?,?,?,?)",
+                    (r["id"], r["source_id"], _fts_index_text(r["text"]), _fts_index_text(r["heading"])),
+                )
+                con.execute(
+                    "INSERT OR REPLACE INTO chunk_vectors(chunk_id, source_id, dim, vec) VALUES(?,?,?,?)",
+                    (r["id"], r["source_id"], _VEC_DIM, _hash_embed(combined)),
+                )
+                changed_cjk = True
+        con.execute("PRAGMA user_version = 2")
+        if changed_cjk or cjk_rows is not None:
+            con.commit()
+
     missing_vecs = con.execute(
         "SELECT c.id, c.source_id, c.heading, c.text FROM chunks c "
         "LEFT JOIN chunk_vectors v ON v.chunk_id = c.id WHERE v.chunk_id IS NULL LIMIT 400"
@@ -1062,6 +1118,134 @@ def source_hashes_map(nb: str, source_ids: Optional[Iterable[str]] = None) -> di
 
 # --- Hybrid Semantic + BM25 RRF Search, Chunks & Coverage Map ---------------
 
+def _clean_chunk_text(text: str) -> str:
+    return re.sub(r"<!--\s*[pt]:\d+\s*-->\s*", "", text or "").strip()
+
+
+def _extract_snippet(
+    text: str,
+    query: str,
+    *,
+    regex_pat: Optional[re.Pattern[str]] = None,
+    case_sensitive: bool = False,
+    window: int = 260,
+) -> tuple[str, int]:
+    clean = _clean_chunk_text(text)
+    if not clean:
+        return "", 0
+    if regex_pat is not None:
+        matches = list(regex_pat.finditer(clean))
+        if not matches:
+            return clean[:window], 0
+        pos = matches[0].start()
+        start = max(0, pos - window // 3)
+        end = min(len(clean), start + window)
+        prefix = "..." if start > 0 else ""
+        suffix = "..." if end < len(clean) else ""
+        return f"{prefix}{clean[start:end].strip()}{suffix}", len(matches)
+    q = (query or "").strip()
+    if not q:
+        return clean[:window], 0
+    flags = 0 if case_sensitive else re.IGNORECASE
+    phrase_hits = list(re.finditer(re.escape(q), clean, flags))
+    if phrase_hits:
+        pos = phrase_hits[0].start()
+        start = max(0, pos - window // 3)
+        end = min(len(clean), start + window)
+        prefix = "..." if start > 0 else ""
+        suffix = "..." if end < len(clean) else ""
+        return f"{prefix}{clean[start:end].strip()}{suffix}", len(phrase_hits)
+    terms = [t for t in re.findall(r"\S+", q) if t.lower() not in _STOPWORDS]
+    if not terms:
+        terms = [t for t in re.findall(r"\S+", q)]
+    best_pos = -1
+    total_hits = 0
+    for term in terms[:12]:
+        term_matches = list(re.finditer(re.escape(term), clean, flags))
+        if term_matches:
+            total_hits += len(term_matches)
+            if best_pos < 0 or term_matches[0].start() < best_pos:
+                best_pos = term_matches[0].start()
+    if best_pos < 0:
+        return clean[:window], 0
+    start = max(0, best_pos - window // 3)
+    end = min(len(clean), start + window)
+    prefix = "..." if start > 0 else ""
+    suffix = "..." if end < len(clean) else ""
+    return f"{prefix}{clean[start:end].strip()}{suffix}", total_hits
+
+
+def _compile_literal_matcher(
+    query: str,
+    *,
+    regex: bool = False,
+    case_sensitive: bool = False,
+) -> tuple[Optional[re.Pattern[str]], str, list[str]]:
+    q = (query or "").strip()
+    if not q:
+        return None, "", []
+    flags = 0 if case_sensitive else re.IGNORECASE
+    if regex:
+        try:
+            pat = re.compile(q, flags)
+        except re.error as exc:
+            raise ValueError(f"Invalid regular expression: {exc}") from exc
+        return pat, q, []
+    terms = [t for t in re.findall(r"\S+", q) if len(t) >= 2 and t.lower() not in _STOPWORDS]
+    if not terms:
+        terms = [t for t in re.findall(r"\S+", q) if t]
+    return None, q, terms
+
+
+def _score_literal_chunk(
+    text: str,
+    heading: str,
+    source_title: str,
+    *,
+    regex_pat: Optional[re.Pattern[str]],
+    phrase: str,
+    terms: list[str],
+    case_sensitive: bool,
+) -> tuple[float, int]:
+    clean = _clean_chunk_text(text)
+    if regex_pat is not None:
+        text_hits = len(regex_pat.findall(clean))
+        head_hits = len(regex_pat.findall(heading or ""))
+        title_hits = len(regex_pat.findall(source_title or ""))
+        total = text_hits + head_hits + title_hits
+        if total == 0:
+            return 0.0, 0
+        return float(text_hits * 3.0 + head_hits * 2.0 + title_hits * 1.5), total
+    hay_text = clean if case_sensitive else clean.lower()
+    hay_head = (heading or "") if case_sensitive else (heading or "").lower()
+    hay_title = (source_title or "") if case_sensitive else (source_title or "").lower()
+    needle = phrase if case_sensitive else phrase.lower()
+    if needle:
+        phrase_cnt = hay_text.count(needle)
+        head_cnt = hay_head.count(needle)
+        title_cnt = hay_title.count(needle)
+        if phrase_cnt or head_cnt or title_cnt:
+            score = phrase_cnt * 4.0 + head_cnt * 2.5 + title_cnt * 2.0
+            return float(score), phrase_cnt + head_cnt + title_cnt
+    if len(terms) > 1:
+        matched_terms = 0
+        total_cnt = 0
+        for term in terms:
+            t = term if case_sensitive else term.lower()
+            c = hay_text.count(t) + hay_head.count(t) + hay_title.count(t)
+            if c > 0:
+                matched_terms += 1
+                total_cnt += c
+        if matched_terms == len(terms):
+            return float(matched_terms * 1.5 + total_cnt * 0.4), total_cnt
+    elif len(terms) == 1:
+        t = terms[0] if case_sensitive else terms[0].lower()
+        c = hay_text.count(t) + hay_head.count(t) + hay_title.count(t)
+        if c > 0:
+            return float(c * 2.0), c
+    return 0.0, 0
+
+
 def search(
     nb: str,
     query: str,
@@ -1069,23 +1253,43 @@ def search(
     *,
     k: int = 12,
     per_source: int = 4,
+    allow_fallback: bool = True,
+    mode: str = "hybrid",
+    regex: bool = False,
+    case_sensitive: bool = False,
 ) -> list[dict[str, Any]]:
-    """Hybrid search fusing SQLite FTS5 BM25 + local semantic vector similarity via Reciprocal Rank Fusion."""
+    """Hybrid search fusing SQLite FTS5 BM25 + local semantic vectors + exact phrase/title signals."""
     allowed = set(source_ids) if source_ids is not None else None
+    eff_mode = "regex" if regex else str(mode or "hybrid").lower()
+    if eff_mode in ("exact", "regex"):
+        res = find_passages(
+            nb,
+            query,
+            source_ids=allowed,
+            mode=eff_mode,
+            regex=(eff_mode == "regex"),
+            case_sensitive=case_sensitive,
+            limit=k,
+            per_source=per_source,
+        )
+        return res["hits"]
+
+    src_titles = {s["id"]: s.get("title", "") for s in list_sources(nb)}
     fts_q = build_fts_query(query)
     q_vec = _hash_embed(query or "")
-    q_stems = {_stem_token(t) for t in _TOKEN_RE.findall(query or "") if t.lower() not in _STOPWORDS}
+    q_stems = {_stem_token(t) for t in _NON_CJK_TOKEN_RE.findall(query or "") if t.lower() not in _STOPWORDS}
+    has_q_features = bool(q_stems or _CJK_RUN_RE.search(query or ""))
+    _, phrase, terms = _compile_literal_matcher(query, regex=False, case_sensitive=case_sensitive)
 
     with closing(_open_db(nb)) as con:
         _ensure_vectors_and_claims(con)
 
-        # 1. BM25 keyword ranks
         bm25_ranks: dict[str, int] = {}
         if fts_q:
             try:
                 rows = con.execute(
                     "SELECT id, source_id, bm25(chunks_fts) AS score "
-                    "FROM chunks_fts WHERE chunks_fts MATCH ? ORDER BY score LIMIT 80",
+                    "FROM chunks_fts WHERE chunks_fts MATCH ? ORDER BY score LIMIT 160",
                     (fts_q,),
                 ).fetchall()
             except sqlite3.OperationalError:
@@ -1097,9 +1301,8 @@ def search(
                 bm25_ranks[r["id"]] = rank
                 rank += 1
 
-        # 2. Semantic vector cosine ranks (handles paraphrases & synonyms missed by exact keywords)
         vec_scores: list[tuple[float, str]] = []
-        if q_stems:
+        if has_q_features:
             vrows = con.execute("SELECT chunk_id, source_id, vec FROM chunk_vectors").fetchall()
             for vr in vrows:
                 if allowed is not None and vr["source_id"] not in allowed:
@@ -1108,14 +1311,35 @@ def search(
                 if sim > 0.08:
                     vec_scores.append((sim, vr["chunk_id"]))
             vec_scores.sort(key=lambda x: x[0], reverse=True)
-        vec_ranks: dict[str, int] = {cid: idx + 1 for idx, (_, cid) in enumerate(vec_scores[:80])}
+        vec_ranks: dict[str, int] = {cid: idx + 1 for idx, (_, cid) in enumerate(vec_scores[:160])}
 
-        # 3. Reciprocal Rank Fusion (RRF, k=40)
+        literal_scores: dict[str, tuple[float, int]] = {}
+        if phrase:
+            lrows = con.execute("SELECT id, source_id, heading, text FROM chunks").fetchall()
+            for lr in lrows:
+                if allowed is not None and lr["source_id"] not in allowed:
+                    continue
+                sc, cnt = _score_literal_chunk(
+                    lr["text"],
+                    lr["heading"],
+                    src_titles.get(lr["source_id"], ""),
+                    regex_pat=None,
+                    phrase=phrase,
+                    terms=terms,
+                    case_sensitive=case_sensitive,
+                )
+                if sc > 0:
+                    literal_scores[lr["id"]] = (sc, cnt)
+        lit_ranked = sorted(literal_scores.items(), key=lambda kv: kv[1][0], reverse=True)
+        lit_ranks: dict[str, int] = {cid: idx + 1 for idx, (cid, _) in enumerate(lit_ranked[:160])}
+
         rrf: dict[str, float] = {}
         for cid, r in bm25_ranks.items():
             rrf[cid] = rrf.get(cid, 0.0) + (1.0 / (40.0 + r))
         for cid, r in vec_ranks.items():
             rrf[cid] = rrf.get(cid, 0.0) + (0.85 / (40.0 + r))
+        for cid, r in lit_ranks.items():
+            rrf[cid] = rrf.get(cid, 0.0) + (1.35 / (25.0 + r))
 
         ranked_ids = [cid for cid, _ in sorted(rrf.items(), key=lambda kv: kv[1], reverse=True)]
 
@@ -1134,12 +1358,20 @@ def search(
             item = dict(row)
             item["page"] = item["page_start"]
             item["rrf_score"] = round(rrf.get(cid, 0.0), 4)
+            if cid in lit_ranks:
+                item["match_type"] = "exact"
+                item["match_count"] = literal_scores[cid][1]
+            elif cid in bm25_ranks:
+                item["match_type"] = "fts"
+                item["match_count"] = 1
+            else:
+                item["match_type"] = "semantic"
+                item["match_count"] = 1
             out.append(item)
             if len(out) >= k:
                 break
 
-        # Graceful fallback when query has no searchable tokens or zero hits
-        if not out:
+        if not out and allow_fallback:
             rows = con.execute("SELECT * FROM chunks ORDER BY ord, source_id LIMIT 80").fetchall()
             for row in rows:
                 sid = row["source_id"]
@@ -1150,10 +1382,230 @@ def search(
                 seen[sid] = seen.get(sid, 0) + 1
                 item = dict(row)
                 item["page"] = item["page_start"]
+                item["match_type"] = "fallback"
+                item["match_count"] = 0
                 out.append(item)
                 if len(out) >= k:
                     break
         return out
+
+
+def find_passages(
+    nb: str,
+    query: str,
+    *,
+    source_ids: Optional[Iterable[str]] = None,
+    mode: str = "hybrid",
+    regex: bool = False,
+    case_sensitive: bool = False,
+    limit: int = 60,
+    per_source: int = 8,
+) -> dict[str, Any]:
+    """Search active or selected sources with exact, regex, hybrid, or exhaustive multi-source matching."""
+    sources = list_sources(nb)
+    src_map = {s["id"]: s for s in sources}
+    if source_ids is not None:
+        allowed_ids = [sid for sid in source_ids if sid in src_map]
+    else:
+        allowed_ids = [s["id"] for s in sources if s.get("enabled")]
+    allowed_set = set(allowed_ids)
+
+    eff_mode = "regex" if regex else str(mode or "hybrid").lower()
+    if eff_mode not in ("hybrid", "exact", "regex", "exhaustive"):
+        eff_mode = "hybrid"
+
+    q = (query or "").strip()
+    if not q or not allowed_set:
+        return {
+            "query": q,
+            "mode": eff_mode,
+            "sources_scanned": len(allowed_ids),
+            "sources_matched": 0,
+            "total_hits": 0,
+            "total_occurrences": 0,
+            "hits": [],
+            "by_source": [],
+        }
+
+    if eff_mode in ("exact", "regex"):
+        regex_pat, phrase, terms = _compile_literal_matcher(
+            q, regex=(eff_mode == "regex"), case_sensitive=case_sensitive
+        )
+        scored_rows: list[tuple[float, int, dict[str, Any]]] = []
+        with closing(_open_db(nb)) as con:
+            rows = con.execute("SELECT * FROM chunks ORDER BY source_id, ord").fetchall()
+            for r in rows:
+                sid = r["source_id"]
+                if sid not in allowed_set:
+                    continue
+                src_meta = src_map.get(sid, {})
+                sc, cnt = _score_literal_chunk(
+                    r["text"],
+                    r["heading"],
+                    src_meta.get("title", ""),
+                    regex_pat=regex_pat,
+                    phrase=phrase,
+                    terms=terms,
+                    case_sensitive=case_sensitive,
+                )
+                if sc <= 0 or cnt <= 0:
+                    continue
+                item = dict(r)
+                item["page"] = item["page_start"]
+                item["source_title"] = src_meta.get("title", sid)
+                item["source_kind"] = src_meta.get("kind", "text")
+                snip, snip_cnt = _extract_snippet(
+                    r["text"], q, regex_pat=regex_pat, case_sensitive=case_sensitive
+                )
+                item["snippet"] = snip
+                item["match_count"] = max(cnt, snip_cnt)
+                item["match_type"] = eff_mode
+                item["rrf_score"] = round(sc, 4)
+                scored_rows.append((sc, item["match_count"], item))
+
+        scored_rows.sort(key=lambda x: (x[0], x[1]), reverse=True)
+        hits: list[dict[str, Any]] = []
+        seen_src: dict[str, int] = {}
+        for _, _, item in scored_rows:
+            sid = item["source_id"]
+            if seen_src.get(sid, 0) >= per_source:
+                continue
+            seen_src[sid] = seen_src.get(sid, 0) + 1
+            hits.append(item)
+            if len(hits) >= limit:
+                break
+    elif eff_mode == "exhaustive":
+        raw_hits = search(
+            nb,
+            q,
+            source_ids=allowed_ids,
+            k=max(limit * 2, len(allowed_ids) * max(2, per_source)),
+            per_source=per_source,
+            allow_fallback=False,
+            mode="hybrid",
+            case_sensitive=case_sensitive,
+        )
+        by_src_buckets: dict[str, list[dict[str, Any]]] = {}
+        for h in raw_hits:
+            sid = h["source_id"]
+            src_meta = src_map.get(sid, {})
+            h["source_title"] = src_meta.get("title", sid)
+            h["source_kind"] = src_meta.get("kind", "text")
+            snip, cnt = _extract_snippet(h["text"], q, case_sensitive=case_sensitive)
+            h["snippet"] = snip
+            h["match_count"] = max(int(h.get("match_count") or 0), cnt)
+            by_src_buckets.setdefault(sid, []).append(h)
+        ordered_buckets = sorted(
+            by_src_buckets.values(),
+            key=lambda b: float(b[0].get("rrf_score", 0.0)),
+            reverse=True,
+        )
+        hits = []
+        while ordered_buckets and len(hits) < limit:
+            next_buckets = []
+            for b in ordered_buckets:
+                if b and len(hits) < limit:
+                    hits.append(b.pop(0))
+                if b:
+                    next_buckets.append(b)
+            ordered_buckets = next_buckets
+    else:
+        raw_hits = search(
+            nb,
+            q,
+            source_ids=allowed_ids,
+            k=limit,
+            per_source=per_source,
+            allow_fallback=False,
+            mode="hybrid",
+            case_sensitive=case_sensitive,
+        )
+        hits = []
+        for h in raw_hits:
+            sid = h["source_id"]
+            src_meta = src_map.get(sid, {})
+            h["source_title"] = src_meta.get("title", sid)
+            h["source_kind"] = src_meta.get("kind", "text")
+            snip, cnt = _extract_snippet(h["text"], q, case_sensitive=case_sensitive)
+            h["snippet"] = snip
+            h["match_count"] = max(int(h.get("match_count") or 0), cnt)
+            hits.append(h)
+
+    grouped: dict[str, dict[str, Any]] = {}
+    total_occ = 0
+    for h in hits:
+        sid = h["source_id"]
+        cnt = int(h.get("match_count") or 1)
+        total_occ += cnt
+        entry = grouped.setdefault(
+            sid,
+            {
+                "source_id": sid,
+                "source_title": h.get("source_title", sid),
+                "source_kind": h.get("source_kind", "text"),
+                "hit_chunks": 0,
+                "occurrences": 0,
+                "top_score": float(h.get("rrf_score") or 0.0),
+            },
+        )
+        entry["hit_chunks"] += 1
+        entry["occurrences"] += cnt
+        entry["top_score"] = max(entry["top_score"], float(h.get("rrf_score") or 0.0))
+
+    by_source = sorted(grouped.values(), key=lambda x: (x["occurrences"], x["top_score"]), reverse=True)
+    return {
+        "query": q,
+        "mode": eff_mode,
+        "sources_scanned": len(allowed_ids),
+        "sources_matched": len(by_source),
+        "total_hits": len(hits),
+        "total_occurrences": total_occ,
+        "hits": hits,
+        "by_source": by_source,
+    }
+
+
+def corpus_outline(nb: str, source_ids: Optional[Iterable[str]] = None) -> list[dict[str, Any]]:
+    """Return a compact per-source outline across all active or selected sources."""
+    sources = list_sources(nb)
+    allowed = set(source_ids) if source_ids is not None else {s["id"] for s in sources if s.get("enabled")}
+    with closing(_open_db(nb)) as con:
+        rows = con.execute(
+            "SELECT source_id, ord, heading, text FROM chunks ORDER BY source_id, ord"
+        ).fetchall()
+    by_src: dict[str, list[sqlite3.Row]] = {}
+    for r in rows:
+        if r["source_id"] in allowed:
+            by_src.setdefault(r["source_id"], []).append(r)
+
+    out: list[dict[str, Any]] = []
+    for s in sources:
+        sid = s["id"]
+        if sid not in allowed:
+            continue
+        s_rows = by_src.get(sid, [])
+        headings: list[str] = []
+        seen_h: set[str] = set()
+        for r in s_rows:
+            h = str(r["heading"] or "").strip()
+            if h and h.lower() not in seen_h:
+                seen_h.add(h.lower())
+                headings.append(h)
+                if len(headings) >= 8:
+                    break
+        preview = _clean_chunk_text(s_rows[0]["text"])[:240] if s_rows else ""
+        out.append(
+            {
+                "source_id": sid,
+                "title": s.get("title", sid),
+                "kind": s.get("kind", "text"),
+                "word_count": int(s.get("word_count") or 0),
+                "chunk_count": len(s_rows),
+                "headings": headings,
+                "preview": preview,
+            }
+        )
+    return out
 
 
 def search_all_notebooks(
@@ -1161,32 +1613,44 @@ def search_all_notebooks(
     limit: int = 24,
     *,
     nb_filter: Optional[str] = None,
+    mode: str = "hybrid",
+    regex: bool = False,
+    case_sensitive: bool = False,
+    source_ids: Optional[Iterable[str]] = None,
 ) -> list[dict[str, Any]]:
     if not (query or "").strip():
         return []
     hits: list[dict[str, Any]] = []
     nbs = [get_notebook(nb_filter)] if nb_filter else list_notebooks()
-    per_nb_k = limit if nb_filter else 6
+    per_nb_k = limit if nb_filter else max(8, limit // max(1, len(nbs)))
+    eff_mode = "regex" if regex else str(mode or "hybrid").lower()
+    src_filter = list(source_ids) if (source_ids is not None and nb_filter) else None
     for nb_meta in nbs:
         nb = nb_meta["id"]
-        src_map = {s["id"]: s for s in list_sources(nb)}
-        matched = search(nb, query, k=per_nb_k, per_source=3)
-        for c in matched:
-            if not c.get("rrf_score"):
-                continue
-            src = src_map.get(c["source_id"], {})
-            clean_snip = re.sub(r"<!--\s*[pt]:\d+\s*-->\s*", "", c["text"]).strip()
+        res = find_passages(
+            nb,
+            query,
+            source_ids=src_filter,
+            mode=eff_mode,
+            regex=(eff_mode == "regex"),
+            case_sensitive=case_sensitive,
+            limit=per_nb_k,
+            per_source=6 if nb_filter else 3,
+        )
+        for c in res["hits"]:
             hits.append({
                 "notebook_id": nb,
                 "notebook_title": nb_meta["title"],
                 "notebook_icon": nb_meta.get("icon", "book-open"),
                 "source_id": c["source_id"],
-                "source_title": src.get("title", c["source_id"]),
-                "source_kind": src.get("kind", "text"),
+                "source_title": c.get("source_title", c["source_id"]),
+                "source_kind": c.get("source_kind", "text"),
                 "chunk_id": c["id"],
                 "heading": c["heading"],
                 "page": c["page_start"],
-                "snippet": clean_snip[:240],
+                "snippet": c.get("snippet") or _clean_chunk_text(c["text"])[:240],
+                "match_count": int(c.get("match_count") or 1),
+                "match_type": c.get("match_type") or eff_mode,
                 "rrf_score": float(c.get("rrf_score", 0.0)),
                 "score": -float(c.get("rrf_score", 0.0)),
             })
@@ -1398,11 +1862,12 @@ def append_message(
     citations: Optional[list[str]] = None,
     grounding: Optional[dict[str, Any]] = None,
     claims: Optional[list[dict[str, Any]]] = None,
+    retrieval: Optional[dict[str, Any]] = None,
 ) -> dict[str, Any]:
     d = nb_dir(nb, must_exist=True)
     path = d / "chat" / "default.jsonl"
     path.parent.mkdir(parents=True, exist_ok=True)
-    msg = {
+    msg: dict[str, Any] = {
         "id": _mint_id("m"),
         "role": role,
         "content": content,
@@ -1411,6 +1876,8 @@ def append_message(
         "claims": claims or [],
         "ts": time.time(),
     }
+    if retrieval is not None:
+        msg["retrieval"] = retrieval
     with open(path, "a", encoding="utf-8") as fh:
         fh.write(json.dumps(msg, ensure_ascii=False) + "\n")
     _touch_notebook(nb)
@@ -1498,6 +1965,8 @@ def update_artifact(
     params: Optional[dict[str, Any]] = None,
     source_ids: Optional[list[str]] = None,
     grounding: Optional[dict[str, Any]] = None,
+    citations: Optional[list[str]] = None,
+    audio_bytes: Optional[bytes] = None,
     media_files: Optional[dict[str, bytes]] = None,
 ) -> dict[str, Any]:
     adir = artifact_dir(nb, aid)
@@ -1522,6 +1991,11 @@ def update_artifact(
         art["source_hashes"] = source_hashes_map(nb, source_ids) if source_ids else {}
     if grounding is not None:
         art["grounding"] = grounding
+    if citations is not None:
+        art["citations"] = citations
+    if audio_bytes:
+        (adir / "audio.mp3").write_bytes(audio_bytes)
+        art["has_audio"] = True
     if media_files:
         mdir = adir / "media"
         mdir.mkdir(parents=True, exist_ok=True)

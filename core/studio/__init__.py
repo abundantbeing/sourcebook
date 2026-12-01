@@ -33,9 +33,10 @@ _BUILTINS = [
     StudioGenerator(
         kind="report",
         label="Study Guide",
-        description="Structured Markdown report (Briefing, Study Guide, FAQ, Timeline, Blog, Exec Memo) with inline citations.",
+        description="Structured Markdown report (Briefing, Study Guide, Deep Dossier, Literature Review, Technical Audit, FAQ, Timeline, Blog, Exec Memo) with inline citations.",
         instructions=(
-            "Write a thorough {template} report in Markdown using headings, concise prose, tables or code blocks when helpful, and bullet takeaways. "
+            "Write a thorough {template} report ({depth} depth) in Markdown using headings, concrete examples, comparative tables or code blocks when helpful, and takeaways. "
+            "If depth is 'comprehensive', examine nuances, trade-offs, edge cases, and open questions across all relevant sources. "
             "Cite every factual sentence inline with [[c:<chunk_id>]]."
         ),
         schema_file=None,
@@ -43,30 +44,36 @@ _BUILTINS = [
     StudioGenerator(
         kind="audio",
         label="Audio Overview",
-        description="Two-host spoken podcast discussion (Alex & Maya) with neural audio synthesis and synchronized cited transcript.",
+        description="Configurable 2-host spoken podcast discussion (2 to 30 min) with chapters, neural TTS, and interactive Q&A.",
         instructions=(
             "Write a crisp, engaging two-host spoken podcast script between 'Alex' (analytical host) and 'Maya' (curious questioner) "
-            "in the '{style}' style (deep_dive | debate | brief | critique). Produce {count} to 14 natural conversational turns "
-            "(2 to 3 spoken sentences per turn, no markdown formatting or stage directions). Every turn must cite supporting chunk ids in cites."
+            "in the '{style}' style (deep_dive | debate | brief | critique). "
+            "Target approximately {target_minutes} minutes of dialogue ({target_turns} natural conversational turns, "
+            "3 to 5 rich spoken sentences per turn for deep episodes, no markdown formatting or stage directions). "
+            "Set 'target_minutes' to {target_minutes}, organize major topic shifts into 'chapters' with 'title', 'start_turn' (0-based turn index), and 'summary', "
+            "and cite supporting chunk ids in 'cites' on every factual turn."
         ),
         schema_file="audio.json",
     ),
     StudioGenerator(
         kind="mindmap",
         label="Mind Map",
-        description="Interactive hierarchical concept map (depth <= 4, <= 60 nodes) with summaries and citations.",
+        description="Deep multi-layer concept map with cross-branch links, rich summaries, and clickable source citations.",
         instructions=(
-            "Build a clear hierarchical mind map: depth <= 4, <= 7 children per node, <= 60 total nodes, "
-            "concise node labels (<= 5 words), 1 to 2 sentence summary per node, and supporting cites."
+            "Build a thorough, multi-layer hierarchical mind map across ALL provided sources (depth 3 to 5 layers, "
+            "rich thematic branches and sub-branches, up to 90 total nodes for {depth} depth). "
+            "Keep node labels clear and readable (3 to 7 words), write substantive 2 to 4 sentence 'summary' explanations per node, "
+            "include 2 to 4 concrete 'key_points' on major nodes, and populate 'links' with meaningful cross-branch relationship edges "
+            "(from node id -> to node id with a short relationship label). Every node must include exact supporting chunk ids in 'cites'."
         ),
         schema_file="mindmap.json",
     ),
     StudioGenerator(
         kind="flashcards",
         label="Flashcards",
-        description="Spaced-repetition study deck (SM-2) with unique fronts, hints, and source citations.",
+        description="Spaced-repetition study deck (SM-2) with unique fronts, hints, difficulty levels, and source citations.",
         instructions=(
-            "Create {count} high-retention flashcards testing concrete facts, definitions, and relationships. "
+            "Create {count} high-retention flashcards at {difficulty} difficulty testing concrete facts, mechanisms, comparisons, and definitions. "
             "Every front must be unique and unambiguous; every card must include cites."
         ),
         schema_file="flashcards.json",
@@ -76,7 +83,7 @@ _BUILTINS = [
         label="Quiz",
         description="Mixed multiple-choice, true/false, and short-answer quiz with cited explanations.",
         instructions=(
-            "Create a {count}-question quiz mixing 'mcq', 'tf', and 'short' questions. "
+            "Create a {count}-question quiz at {difficulty} difficulty mixing 'mcq', 'tf', and 'short' questions. "
             "For 'mcq', provide 4 distinct options and set answer to the 0-based index or exact option text. "
             "Include clear cited explanations for every question."
         ),
@@ -85,9 +92,10 @@ _BUILTINS = [
     StudioGenerator(
         kind="table",
         label="Data Table",
-        description="Structured comparison matrix with typed sortable columns and per-row citations.",
+        description="Exhaustive cross-source comparison matrix with typed sortable columns and per-row citations.",
         instructions=(
-            "Build a comparison data table answering: {focus}. "
+            "Build a thorough comparison data table answering: {focus} ({depth} depth). "
+            "When multiple documents are active, cover evidence across all relevant sources (up to {count} rows if supported). "
             "Pick clean typed columns ('text'|'number'|'date'|'url'). Every row must populate cells and include cites."
         ),
         schema_file="table.json",
@@ -97,10 +105,10 @@ _BUILTINS = [
         label="Infographic",
         description="Multi-layout vector infographic (stat-grid, timeline, process, comparison, hub-spoke, pyramid).",
         instructions=(
-            "Design a crisp infographic layout specification. Pick the best layout from "
+            "Design a crisp, high-signal infographic layout specification ({depth} depth). Pick the best layout from "
             "stat-grid | timeline | process | comparison | hub-spoke | pyramid. "
-            "Keep headings short (<= 6 words) and bodies concise (1 to 2 sentences). Include value for key metrics or dates. "
-            "Every block must include cites."
+            "Create up to {count} blocks (at least 6). Keep headings clear (<= 7 words) and bodies rich and informative (2 to 3 sentences). "
+            "Include value for key metrics or dates. Every block must include cites."
         ),
         schema_file="infographic.json",
     ),
@@ -222,6 +230,30 @@ def _clip(text: str, limit: int) -> str:
     return (cut or s[:limit]).rstrip() + "..."
 
 
+def _resolve_audio_targets(p: dict[str, Any]) -> tuple[int, int, str]:
+    duration = str(p.get("duration") or "").strip().lower()
+    preset_minutes = {"short": 2, "brief": 2, "medium": 5, "standard": 5, "long": 12, "deep": 20, "extended": 25}
+    raw_mins = p.get("target_minutes")
+    if raw_mins is not None and str(raw_mins).strip() != "":
+        target_minutes = max(2, min(30, int(float(raw_mins))))
+    elif duration in preset_minutes:
+        target_minutes = preset_minutes[duration]
+    else:
+        raw_count = int(p.get("count") or 8)
+        target_minutes = max(2, min(30, round(raw_count / 3.0))) if raw_count > 12 else 5
+    if not duration:
+        if target_minutes <= 3:
+            duration = "short"
+        elif target_minutes <= 7:
+            duration = "medium"
+        elif target_minutes <= 15:
+            duration = "long"
+        else:
+            duration = "deep"
+    target_turns = max(6, min(72, int(round(target_minutes * 3))))
+    return target_minutes, target_turns, duration
+
+
 def _extractive_studio(
     kind: str,
     context: str,
@@ -235,46 +267,75 @@ def _extractive_studio(
     params = p
     chunks = _parse_packed_chunks(context)
     facts = _extract_facts(chunks)
-    focus = str(p.get("focus") or "Key Findings").strip()
-    count = max(3, min(14, int(p.get("count") or 6)))
+    focus = str(p.get("instructions") or p.get("focus") or "Key Findings").strip()
+    revision_prompt = str(p.get("revision_prompt") or "").strip()
+    if revision_prompt:
+        rev_terms = [t.lower() for t in re.findall(r"[a-z0-9]{3,}", revision_prompt)]
+        if rev_terms:
+            facts = sorted(
+                facts,
+                key=lambda f: sum(1 for t in rev_terms if t in f"{f['heading']} {f['sentence']}".lower()),
+                reverse=True,
+            )
+    count = max(3, min(50, int(p.get("count") or 8)))
+    depth = str(p.get("depth") or "standard").lower()
     sources_grouped: dict[str, list[dict[str, Any]]] = {}
     for f in facts:
         sources_grouped.setdefault(f["source_title"], []).append(f)
 
     if kind == "report":
-        lines = [f"# {p.get('template', 'briefing').replace('_', ' ').title()}: {focus}", ""]
+        tpl = str(p.get("template") or "briefing")
+        is_deep = depth == "comprehensive" or tpl in ("deep_dossier", "literature_review", "technical_audit")
+        src_cap = 20 if is_deep else 10
+        item_cap = 8 if is_deep else 5
+        lines = [f"# {tpl.replace('_', ' ').title()}: {focus}", ""]
+        if revision_prompt:
+            lines.extend([f"*Focused revision: {revision_prompt}*", ""])
         if facts:
             lines.append("## Executive Summary")
-            for f in facts[:3]:
+            for f in facts[: (5 if is_deep else 3)]:
                 lines.append(f"{f['sentence']} [[c:{f['chunk_id']}]]")
             lines.append("")
-        for stitle, items in list(sources_grouped.items())[:5]:
+        for stitle, items in list(sources_grouped.items())[:src_cap]:
             lines.append(f"## {stitle}")
-            for f in items[:4]:
+            for f in items[:item_cap]:
                 lines.append(f"- {f['sentence']} [[c:{f['chunk_id']}]]")
             lines.append("")
         md = "\n".join(lines).strip()
         clean, cites, info = ground.validate(md, allowed_ids)
         info["mode"] = "extractive"
-        return {"title": f"{p.get('template', 'briefing').replace('_', ' ').title()}: {focus[:56]}", "markdown": clean}, cites, info
+        return {"title": f"{tpl.replace('_', ' ').title()}: {focus[:56]}", "markdown": clean}, cites, info
 
     if kind == "audio":
         style = str(p.get("style") or "deep_dive")
+        target_minutes, target_turns, _ = _resolve_audio_targets(p)
         turns: list[dict[str, Any]] = []
+        chapters: list[dict[str, Any]] = []
         if facts:
             turns.append({
                 "id": "t_1",
                 "speaker": "Alex",
-                "text": f"Welcome to your SourceBook Audio Overview on {focus}. We analyzed {len(sources_grouped)} active sources, and right away one finding stands out: {facts[0]['sentence']}",
+                "text": f"Welcome to your SourceBook Audio Overview on {focus}. We analyzed {len(sources_grouped)} active sources across a {target_minutes}-minute session, and right away one finding stands out: {facts[0]['sentence']}",
                 "cites": [facts[0]["chunk_id"]],
             })
-            for idx, f in enumerate(facts[1 : min(len(facts), max(6, count))], start=2):
+            chapters.append({"title": "Opening & Core Thesis", "start_turn": 0, "summary": _clip(facts[0]["sentence"], 140)})
+            body_budget = max(4, target_turns - 2)
+            fact_pool = list(facts[1:])
+            if len(fact_pool) < body_budget and len(facts) > 1:
+                while len(fact_pool) < body_budget:
+                    fact_pool.extend(facts)
+            seen_heads: set[str] = set()
+            for idx, f in enumerate(fact_pool[:body_budget], start=2):
                 speaker = "Maya" if idx % 2 == 0 else "Alex"
                 lead = (
                     f"That ties directly into {f['source_title']}. Under {f['heading']}, it notes: "
                     if speaker == "Maya"
-                    else f"And looking closely at {f['heading']}, the evidence adds another key piece: "
+                    else f"Looking closely at {f['heading']} in {f['source_title']}, the evidence adds another key detail: "
                 )
+                hd_key = str(f.get("heading") or f.get("source_title") or "").strip()
+                if hd_key and hd_key.lower() not in seen_heads and len(chapters) < 6 and len(turns) >= 3:
+                    seen_heads.add(hd_key.lower())
+                    chapters.append({"title": _clip(hd_key, 48), "start_turn": len(turns), "summary": _clip(f["sentence"], 140)})
                 turns.append({
                     "id": f"t_{idx}",
                     "speaker": speaker,
@@ -284,62 +345,97 @@ def _extractive_studio(
             turns.append({
                 "id": f"t_{len(turns) + 1}",
                 "speaker": "Maya" if len(turns) % 2 == 1 else "Alex",
-                "text": "Every point we covered links straight back to its exact passage in your notebook. Click any citation or ask us a follow-up question below to go deeper.",
+                "text": "Every point we covered links straight back to its exact passage in your notebook. Click any citation or interrupt us below to go deeper.",
                 "cites": [facts[0]["chunk_id"]],
             })
         spec: dict[str, Any] = {
             "title": f"Audio Overview: {focus[:48]}",
-            "subtitle": f"{style.replace('_', ' ').title()} across {len(sources_grouped)} sources",
+            "subtitle": f"{style.replace('_', ' ').title()} · ~{target_minutes} min across {len(sources_grouped)} sources",
             "style": style if style in ("deep_dive", "debate", "brief", "critique") else "deep_dive",
+            "target_minutes": target_minutes,
             "hosts": ["Alex", "Maya"],
+            "chapters": chapters,
             "turns": turns,
         }
     elif kind == "mindmap":
         children = []
-        for s_idx, (stitle, items) in enumerate(list(sources_grouped.items())[:5]):
+        max_sources = 18 if str(p.get("depth") or "standard") == "comprehensive" else 12
+        branch_items: list[tuple[str, str, list[dict[str, Any]]]] = []
+        for s_idx, (stitle, items) in enumerate(list(sources_grouped.items())[:max_sources]):
             by_head: dict[str, list[dict[str, Any]]] = {}
             for it in items:
                 by_head.setdefault(it["heading"] or stitle, []).append(it)
             sub_nodes = []
-            for h_idx, (hd, hitems) in enumerate(list(by_head.items())[:4]):
+            for h_idx, (hd, hitems) in enumerate(list(by_head.items())[:6]):
                 first = hitems[0]
-                label = " ".join(hd.split()[:5]) or f"Topic {h_idx + 1}"
+                label = _clip(hd, 46) or f"Topic {h_idx + 1}"
+                leaf_nodes = [
+                    {
+                        "id": f"n_{s_idx}_{h_idx}_{k}",
+                        "label": _clip(" ".join(x["sentence"].split()[:6]).rstrip(",.;:"), 44),
+                        "summary": _clip(x["sentence"], 380),
+                        "key_points": [_clip(x["sentence"], 220)],
+                        "cites": [x["chunk_id"]],
+                        "children": [],
+                    }
+                    for k, x in enumerate(hitems[1:5])
+                ]
                 sub_nodes.append(
                     {
                         "id": f"n_{s_idx}_{h_idx}",
                         "label": label,
-                        "summary": first["sentence"][:180],
-                        "cites": [first["chunk_id"]],
-                        "children": [
-                            {
-                                "id": f"n_{s_idx}_{h_idx}_{k}",
-                                "label": " ".join(x["sentence"].split()[:4]).rstrip(",.;:"),
-                                "summary": x["sentence"][:180],
-                                "cites": [x["chunk_id"]],
-                                "children": [],
-                            }
-                            for k, x in enumerate(hitems[1:3])
-                        ],
+                        "summary": " ".join(_clip(x["sentence"], 220) for x in hitems[:2]),
+                        "key_points": [_clip(x["sentence"], 180) for x in hitems[:3]],
+                        "cites": sorted({x["chunk_id"] for x in hitems[:4]}),
+                        "children": leaf_nodes,
                     }
                 )
+            branch_id = f"n_{s_idx}"
+            clean_title = re.sub(r"\.(md|markdown|txt|pdf|docx|csv|json|html)$", "", stitle, flags=re.IGNORECASE)
+            branch_summary = " ".join(_clip(it["sentence"], 220) for it in items[:2])
             children.append(
                 {
-                    "id": f"n_{s_idx}",
-                    "label": " ".join(stitle.replace(".md", "").replace(".txt", "").split()[:4]),
-                    "summary": items[0]["sentence"][:180],
-                    "cites": sorted({it["chunk_id"] for it in items[:2]}),
+                    "id": branch_id,
+                    "label": _clip(clean_title, 44),
+                    "summary": branch_summary,
+                    "key_points": [_clip(it["sentence"], 180) for it in items[:4]],
+                    "cites": sorted({it["chunk_id"] for it in items[:4]}),
                     "children": sub_nodes,
                 }
             )
+            branch_items.append((branch_id, clean_title, items))
+        links = []
+        for i in range(len(branch_items)):
+            id_a, _, items_a = branch_items[i]
+            toks_a = {w.lower() for it in items_a[:4] for w in re.findall(r"[a-zA-Z]{5,}", it["sentence"])}
+            for j in range(i + 1, len(branch_items)):
+                id_b, _, items_b = branch_items[j]
+                toks_b = {w.lower() for it in items_b[:4] for w in re.findall(r"[a-zA-Z]{5,}", it["sentence"])}
+                shared = sorted(toks_a & toks_b)
+                if shared:
+                    links.append(
+                        {
+                            "from": id_a,
+                            "to": id_b,
+                            "label": f"Shared: {', '.join(shared[:2])}",
+                            "cites": sorted({items_a[0]["chunk_id"], items_b[0]["chunk_id"]}),
+                        }
+                    )
+                if len(links) >= 10:
+                    break
+            if len(links) >= 10:
+                break
         spec = {
             "title": f"Concept Map: {focus[:48]}",
             "root": {
                 "id": "root",
-                "label": " ".join(focus.split()[:4]) or "Notebook",
-                "summary": facts[0]["sentence"][:180] if facts else "Notebook source map.",
-                "cites": [facts[0]["chunk_id"]] if facts else [],
+                "label": _clip(focus, 46) or "Notebook",
+                "summary": " ".join(_clip(f["sentence"], 210) for f in facts[:2]) if facts else "Notebook source map.",
+                "key_points": [_clip(f["sentence"], 180) for f in facts[:4]],
+                "cites": sorted({f["chunk_id"] for f in facts[:4]}) if facts else [],
                 "children": children,
             },
+            "links": links,
         }
     elif kind == "flashcards":
         cards = []
@@ -358,12 +454,12 @@ def _extractive_studio(
         spec = {"deck": f"Flashcards: {focus[:48]}", "cards": cards}
     elif kind == "quiz":
         questions = []
-        # Interleave sources round-robin so quizzes test across the full corpus
         ordered_q: list[dict[str, Any]] = []
         q_buckets = [list(items) for items in sources_grouped.values()]
-        while any(q_buckets) and len(ordered_q) < min(count, 8):
+        q_target = max(3, min(36, count))
+        while any(q_buckets) and len(ordered_q) < q_target:
             for b in q_buckets:
-                if b and len(ordered_q) < min(count, 8):
+                if b and len(ordered_q) < q_target:
                     ordered_q.append(b.pop(0))
         for idx, f in enumerate(ordered_q):
             clean_src = re.sub(r"\.(md|markdown|txt|pdf|docx|csv|json)$", "", f["source_title"], flags=re.IGNORECASE)
@@ -405,18 +501,17 @@ def _extractive_studio(
                 )
         spec = {"title": f"Quiz: {focus[:48]}", "questions": questions}
     elif kind == "table":
-        # Interleave sources round-robin and surface quantified findings near the top so
-        # multi-source evidence matrices immediately highlight diversity and hard numbers.
+        row_cap = max(12, min(36, max(count, len(sources_grouped) * 2)))
         ordered_facts: list[dict[str, Any]] = []
         buckets = [list(items) for items in sources_grouped.values()]
         for b in buckets:
             b.sort(key=lambda item: (0 if item["metric"] else 1))
-        while any(buckets) and len(ordered_facts) < 12:
+        while any(buckets) and len(ordered_facts) < row_cap:
             for b in buckets:
-                if b and len(ordered_facts) < 12:
+                if b and len(ordered_facts) < row_cap:
                     ordered_facts.append(b.pop(0))
         rows = []
-        for idx, f in enumerate(ordered_facts[:10]):
+        for idx, f in enumerate(ordered_facts[:row_cap]):
             rows.append(
                 {
                     "id": f"r_{idx + 1}",
@@ -424,7 +519,7 @@ def _extractive_studio(
                         "source": f["source_title"],
                         "section": f["heading"],
                         "metric": f["metric"] or "Qualitative",
-                        "finding": _clip(f["sentence"], 220),
+                        "finding": _clip(f["sentence"], 320),
                     },
                     "cites": [f["chunk_id"]],
                 }
@@ -451,7 +546,8 @@ def _extractive_studio(
             return (1, -float(m2.group(1)) if m2 else 0.0)
 
         metric_facts = sorted([f for f in facts if f["metric"]], key=_metric_rank)
-        chosen = (metric_facts + [f for f in facts if f not in metric_facts])[:6]
+        info_cap = max(6, min(12, count))
+        chosen = (metric_facts + [f for f in facts if f not in metric_facts])[:info_cap]
         layout = "stat-grid" if len(metric_facts) >= 2 else "process"
         distinct_sources = len({f["source_title"] for f in chosen if f.get("source_title")}) or len(sources_grouped)
         blocks = []
@@ -460,9 +556,9 @@ def _extractive_studio(
                 {
                     "id": f"b_{idx + 1}",
                     "kind": "metric" if f["metric"] else "insight",
-                    "heading": " ".join(f["heading"].split()[:6]) or f"Highlight {idx + 1}",
+                    "heading": " ".join(f["heading"].split()[:7]) or f"Highlight {idx + 1}",
                     "value": f["metric"] or "",
-                    "body": _clip(f["sentence"], 210),
+                    "body": _clip(f["sentence"], 320),
                     "cites": [f["chunk_id"]],
                 }
             )
@@ -819,6 +915,20 @@ def outline_slides(
     return {"outline": spec, "citations": cites, "grounding": info}
 
 
+def _build_universal_revision_note(kind: str, p: dict[str, Any]) -> str:
+    rev = str(p.get("revision_prompt") or "").strip()
+    prev = p.get("previous_spec")
+    parts: list[str] = []
+    if p.get("instructions") and kind != "slides":
+        parts.append(f"USER STEERING INSTRUCTIONS: {str(p['instructions']).strip()}")
+    if rev and kind != "slides":
+        parts.append(f"REVISION REQUEST: {rev}")
+        if isinstance(prev, dict) and prev:
+            compact = json.dumps(prev, ensure_ascii=False)[:10000]
+            parts.append(f"PREVIOUS ARTIFACT SPEC (preserve strong sections and refine/expand per request):\n{compact}")
+    return ("\n\n" + "\n".join(parts)) if parts else ""
+
+
 def run(
     kind: str,
     context: str,
@@ -836,6 +946,8 @@ def run(
         "template": "briefing",
         "style": "deep_dive",
         "count": 8,
+        "depth": "standard",
+        "difficulty": "mixed",
         "focus": "the most important ideas",
         "audience": "general",
         "length": "standard",
@@ -845,6 +957,10 @@ def run(
         "theme": "editorial",
         **(params or {}),
     }
+    target_minutes, target_turns, eff_duration = _resolve_audio_targets(p)
+    p["target_minutes"] = target_minutes
+    p["target_turns"] = target_turns
+    p["duration"] = eff_duration
     if kind == "slides":
         p.update(_build_slides_prompt_vars(p))
     if gen.custom_runner is not None:
@@ -859,7 +975,8 @@ def run(
             progress(f"Synthesizing {gen.label.lower()} locally...", 65)
         return _extractive_studio(kind, context, allowed_ids, p, ctx=ctx, progress=progress)
 
-    instructions = (gen.instructions + SHARED_RULES).format(**p)
+    rev_block = _build_universal_revision_note(kind, p)
+    instructions = (gen.instructions + SHARED_RULES).format(**p) + rev_block
     aux_task = "sourcebook_audio" if kind == "audio" else "sourcebook_studio"
 
     if gen.schema_file is None and gen.schema is None:
@@ -925,6 +1042,74 @@ def run(
     if spec is None:
         return _extractive_studio(kind, context, allowed_ids, p, ctx=ctx, progress=progress)
 
+    if kind == "audio" and isinstance(spec.get("turns"), list):
+        turns_list = list(spec.get("turns") or [])
+        min_expected = int(target_turns * 0.72)
+        if target_turns >= 24 and len(turns_list) < min_expected:
+            if progress:
+                progress(f"Extending Audio Overview toward ~{target_minutes} min...", 70)
+            needed = max(6, target_turns - len(turns_list))
+            recent_tail = "\n".join(
+                f"{t.get('speaker', 'Host')}: {t.get('text', '')}" for t in turns_list[-6:]
+            )
+            cont_schema = {
+                "type": "object",
+                "properties": {
+                    "chapters": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "title": {"type": "string"},
+                                "summary": {"type": "string"},
+                            },
+                            "required": ["title"],
+                        },
+                    },
+                    "turns": schema["properties"]["turns"],
+                },
+                "required": ["turns"],
+            }
+            try:
+                cont, _ = runtime.complete_json(
+                    instructions=(
+                        f"Continue this {p['style']} Audio Overview between Alex and Maya with {needed} additional deep conversational turns "
+                        "exploring secondary angles, nuances, trade-offs, and disagreements across the remaining <sources> without repeating prior points. "
+                        "Cite supporting chunk ids in 'cites' on every factual turn."
+                    ),
+                    input_blocks=[
+                        {
+                            "type": "text",
+                            "text": f"Existing dialogue ending:\n{recent_tail}\n\n<sources>\n{context}\n</sources>",
+                        }
+                    ],
+                    json_schema=cont_schema,
+                    schema_name="sourcebook.audio.extend",
+                    purpose="sourcebook.studio.audio.extend",
+                    task=aux_task,
+                    provider=provider,
+                    model=model,
+                    temperature=0.3,
+                    ctx=ctx,
+                )
+                extra_turns = [t for t in (cont.get("turns") or []) if isinstance(t, dict) and str(t.get("text") or "").strip()]
+                if extra_turns:
+                    start_idx = len(turns_list)
+                    chapters = list(spec.get("chapters") or [])
+                    extra_chaps = [c for c in (cont.get("chapters") or []) if isinstance(c, dict) and c.get("title")]
+                    if extra_chaps:
+                        chapters.append({"title": str(extra_chaps[0]["title"]), "start_turn": start_idx, "summary": str(extra_chaps[0].get("summary") or "")})
+                    for off, t in enumerate(extra_turns, start=1):
+                        t_copy = dict(t)
+                        t_copy["id"] = f"t_{start_idx + off}"
+                        turns_list.append(t_copy)
+                    spec["turns"] = turns_list
+                    if chapters:
+                        spec["chapters"] = chapters
+            except Exception:
+                pass
+        spec.setdefault("target_minutes", target_minutes)
+
     if progress:
         progress("Verifying citations...", 74)
     valid_cites = set()
@@ -937,6 +1122,208 @@ def run(
     if media_files:
         grounding_info["_media_files"] = media_files
     return spec, sorted(valid_cites), grounding_info
+
+
+def _find_mindmap_node(node: dict[str, Any], target_id: str) -> Optional[dict[str, Any]]:
+    if not isinstance(node, dict):
+        return None
+    if str(node.get("id") or "") == str(target_id):
+        return node
+    for ch in node.get("children") or []:
+        found = _find_mindmap_node(ch, target_id)
+        if found is not None:
+            return found
+    return None
+
+
+def _collect_mindmap_ids(node: dict[str, Any], out: set[str]) -> None:
+    if not isinstance(node, dict):
+        return
+    if node.get("id"):
+        out.add(str(node["id"]))
+    for ch in node.get("children") or []:
+        _collect_mindmap_ids(ch, out)
+
+
+def expand_mindmap_branch(
+    spec: dict[str, Any],
+    node_id: str,
+    context: str,
+    allowed_ids: set[str],
+    *,
+    prompt: str = "",
+    provider: Optional[str] = None,
+    model: Optional[str] = None,
+    ctx: Any = None,
+) -> tuple[dict[str, Any], list[str], dict[str, Any]]:
+    """Expand a specific Mind Map node with grounded sub-branches and optional cross-links."""
+    import copy
+
+    new_spec = copy.deepcopy(spec or {})
+    root = new_spec.get("root")
+    if not isinstance(root, dict):
+        raise ValueError("Mind map has no root node")
+    target = _find_mindmap_node(root, node_id)
+    if target is None:
+        raise ValueError(f"Mind map node {node_id!r} not found")
+
+    existing_ids: set[str] = set()
+    _collect_mindmap_ids(root, existing_ids)
+    existing_child_labels = {
+        str(ch.get("label") or "").strip().lower()
+        for ch in (target.get("children") or [])
+        if isinstance(ch, dict)
+    }
+
+    added_children: list[dict[str, Any]] = []
+    added_links: list[dict[str, Any]] = []
+    model_meta: dict[str, str] = {}
+
+    if runtime.llm_available(ctx):
+        node_schema = {
+            "type": "object",
+            "$defs": {
+                "node": {
+                    "type": "object",
+                    "properties": {
+                        "id": {"type": "string"},
+                        "label": {"type": "string"},
+                        "summary": {"type": "string"},
+                        "key_points": {"type": "array", "items": {"type": "string"}},
+                        "cites": {"type": "array", "items": {"type": "string"}},
+                        "children": {"type": "array", "items": {"$ref": "#/$defs/node"}},
+                    },
+                    "required": ["id", "label", "summary", "cites"],
+                }
+            },
+            "properties": {
+                "children": {"type": "array", "items": {"$ref": "#/$defs/node"}},
+                "links": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "from": {"type": "string"},
+                            "to": {"type": "string"},
+                            "label": {"type": "string"},
+                            "cites": {"type": "array", "items": {"type": "string"}},
+                        },
+                        "required": ["from", "to", "label"],
+                    },
+                },
+            },
+            "required": ["children"],
+        }
+        steer = f" Focus specifically on: {prompt.strip()}." if prompt.strip() else ""
+        try:
+            parsed, meta = runtime.complete_json(
+                instructions=(
+                    f"Expand the mind map node '{target.get('label', '')}' ({target.get('summary', '')}) "
+                    f"into 3 to 6 detailed child branches (with nested sub-children when supported by the sources).{steer} "
+                    "Write 2 to 4 sentence grounded summaries per node, include concrete 'key_points', and cite ONLY valid chunk IDs in 'cites'. "
+                    f"Avoid duplicating existing child labels: {', '.join(sorted(existing_child_labels)) or 'none'}."
+                ),
+                input_blocks=[{"type": "text", "text": f"<sources>\n{context}\n</sources>"}],
+                json_schema=node_schema,
+                schema_name="sourcebook.mindmap_expand",
+                purpose="sourcebook.studio.mindmap.expand",
+                task="sourcebook_studio",
+                provider=provider or None,
+                model=model or None,
+                temperature=0.25,
+                ctx=ctx,
+            )
+            added_children = [ch for ch in (parsed.get("children") or []) if isinstance(ch, dict)]
+            added_links = [lk for lk in (parsed.get("links") or []) if isinstance(lk, dict)]
+            model_meta = meta
+        except Exception:
+            added_children = []
+
+    if not added_children:
+        chunks = _parse_packed_chunks(context)
+        facts = _extract_facts(chunks)
+        terms = [t.lower() for t in re.findall(r"[a-z0-9]{3,}", f"{target.get('label', '')} {prompt}")]
+        scored = []
+        for f in facts:
+            hay = f"{f['heading']} {f['sentence']}".lower()
+            hits = sum(1 for t in terms if t in hay)
+            scored.append((hits, f))
+        scored.sort(key=lambda x: x[0], reverse=True)
+        picked = [f for _, f in scored[:6]]
+        for idx, f in enumerate(picked):
+            lbl = _clip(f["heading"] or f["sentence"], 42)
+            if lbl.lower() in existing_child_labels:
+                lbl = _clip(" ".join(f["sentence"].split()[:6]), 42)
+            cid = f"{node_id}_x_{len(existing_ids) + idx + 1}"
+            while cid in existing_ids:
+                cid = f"{cid}_n"
+            existing_ids.add(cid)
+            added_children.append(
+                {
+                    "id": cid,
+                    "label": lbl,
+                    "summary": _clip(f["sentence"], 380),
+                    "key_points": [_clip(f["sentence"], 220)],
+                    "cites": [f["chunk_id"]],
+                    "children": [],
+                }
+            )
+
+    def _normalize_ids(node_list: list[dict[str, Any]], prefix: str) -> list[dict[str, Any]]:
+        cleaned: list[dict[str, Any]] = []
+        for idx, item in enumerate(node_list):
+            lbl = str(item.get("label") or "").strip()
+            if not lbl:
+                continue
+            raw_id = str(item.get("id") or f"{prefix}_{idx + 1}")
+            while raw_id in existing_ids:
+                raw_id = f"{prefix}_{len(existing_ids) + idx + 1}"
+            existing_ids.add(raw_id)
+            item_copy = dict(item)
+            item_copy["id"] = raw_id
+            if isinstance(item_copy.get("children"), list):
+                item_copy["children"] = _normalize_ids(item_copy["children"], raw_id)
+            else:
+                item_copy["children"] = []
+            cleaned.append(item_copy)
+        return cleaned
+
+    normalized = _normalize_ids(added_children, f"{node_id}_sub")
+    valid_cites: set[str] = set()
+    dropped_cites: set[str] = set()
+    normalized = _filter_spec_cites(normalized, allowed_ids, valid_cites, dropped_cites)
+    target_children = list(target.get("children") or [])
+    target_children.extend(normalized)
+    target["children"] = target_children
+
+    if added_links:
+        filtered_links = _filter_spec_cites(added_links, allowed_ids, valid_cites, dropped_cites)
+        cur_links = list(new_spec.get("links") or [])
+        cur_links.extend(filtered_links)
+        new_spec["links"] = cur_links
+
+    def _collect_all_cites(obj: Any, acc: set[str]) -> None:
+        if isinstance(obj, dict):
+            if isinstance(obj.get("cites"), list):
+                for cid in obj["cites"]:
+                    s = str(cid).strip()
+                    if s:
+                        acc.add(s)
+            for v in obj.values():
+                _collect_all_cites(v, acc)
+        elif isinstance(obj, list):
+            for item in obj:
+                _collect_all_cites(item, acc)
+
+    all_cites: set[str] = set()
+    _collect_all_cites(new_spec, all_cites)
+    info: dict[str, Any] = {
+        "dropped": sorted(dropped_cites),
+        "expanded_node": node_id,
+        "added_children": len(normalized),
+        **{k: v for k, v in model_meta.items() if v},
+    }
+    return new_spec, sorted(all_cites), info
 
 
 def export_artifact(artifact: dict[str, Any], fmt: str) -> tuple[str, str, str]:

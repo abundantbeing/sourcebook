@@ -1,6 +1,6 @@
 manifest_version: 2
 name: sourcebook
-version: "0.1.0"
+version: "0.1.1"
 description: Source-grounded research notebooks for Hermes with hybrid retrieval, cross-source contradiction detection, universal model routing, and an 8-format Studio including 2-host Audio Overviews.
 author: abundantbeing
 license: MIT

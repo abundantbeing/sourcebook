@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import sys
 import threading
 from pathlib import Path
 from typing import Any, Optional
@@ -602,61 +603,46 @@ def save_to_hermes_memory(
     clean = redact(clean, force=True)[:420]
     tgt = "user" if str(target or "").lower() == "user" else "memory"
 
-    # Tier 1: Native Hermes `memory` tool (honors write gates, char limits, and security scanning)
-    if _probe_tool("memory"):
-        try:
-            raw = dispatch_tool(
-                "memory",
-                {"target": tgt, "operations": [{"action": "add", "content": clean}]},
-                ctx=ctx,
-            )
+    if not _probe_tool("memory"):
+        raise ValueError("Hermes memory is disabled")
+
+    tool_args = {"target": tgt, "operations": [{"action": "add", "content": clean}]}
+    raw = dispatch_tool("memory", tool_args, ctx=ctx)
+    data = json.loads(raw) if isinstance(raw, str) else raw
+    if (
+        isinstance(data, dict)
+        and not (data.get("success") or data.get("staged"))
+        and "Memory is not available" in str(data.get("error") or "")
+    ):
+        mem_mod = sys.modules.get(_TOOL_MODULES.get("memory", ""))
+        loader = getattr(mem_mod, "load_on_disk_store", None) if mem_mod is not None else None
+        if callable(loader):
+            store = loader()
+            target_ctx = ctx or get_live_context()
+            if target_ctx is not None and hasattr(target_ctx, "dispatch_tool"):
+                raw = target_ctx.dispatch_tool("memory", tool_args, store=store)
+            else:
+                from tools.registry import registry
+
+                raw = registry.dispatch("memory", tool_args, store=store)
             data = json.loads(raw) if isinstance(raw, str) else raw
-            if isinstance(data, dict):
-                if data.get("success") or data.get("staged"):
-                    return {
-                        "saved": bool(data.get("success") and not data.get("staged")),
-                        "staged": bool(data.get("staged")),
-                        "target": tgt,
-                        "backend": "hermes_memory_tool",
-                        "message": str(
-                            data.get("message")
-                            or ("Staged for Hermes Memory approval." if data.get("staged") else "Saved verified insight to Hermes Memory.")
-                        ),
-                        "usage": data.get("usage"),
-                    }
-                if data.get("error"):
-                    raise ValueError(str(data["error"]))
-        except ValueError:
-            raise
-        except Exception as exc:
-            logger.debug("Hermes memory tool dispatch fallback: %s", exc)
 
-    # Tier 2: Direct profile-scoped `<HERMES_HOME>/memories/MEMORY.md` fallback when running outside agent runtime
-    try:
-        from hermes_constants import get_hermes_home
-
-        mem_dir = Path(get_hermes_home()) / "memories"
-    except Exception:
-        import os
-
-        mem_dir = Path(os.environ.get("HERMES_HOME", Path.home() / ".hermes")) / "memories"
-    mem_dir.mkdir(parents=True, exist_ok=True)
-    fname = "USER.md" if tgt == "user" else "MEMORY.md"
-    mpath = mem_dir / fname
-    existing = mpath.read_text(encoding="utf-8-sig") if mpath.is_file() else ""
-    delimiter = "\n§\n"
-    entries = [e.strip() for e in existing.split(delimiter) if e.strip()] if existing.strip() else []
-    if clean not in entries:
-        entries.append(clean)
-        mpath.write_text(delimiter.join(entries) + "\n", encoding="utf-8")
-    return {
-        "saved": True,
-        "staged": False,
-        "target": tgt,
-        "backend": "hermes_memories_file",
-        "path": str(mpath),
-        "message": f"Saved verified insight to Hermes {fname}.",
-    }
+    if isinstance(data, dict):
+        if data.get("success") or data.get("staged"):
+            return {
+                "saved": bool(data.get("success") and not data.get("staged")),
+                "staged": bool(data.get("staged")),
+                "target": tgt,
+                "backend": "hermes_memory_tool",
+                "message": str(
+                    data.get("message")
+                    or ("Staged for Hermes Memory approval." if data.get("staged") else "Saved verified insight to Hermes Memory.")
+                ),
+                "usage": data.get("usage"),
+            }
+        if data.get("error"):
+            raise ValueError(str(data["error"]))
+    raise ValueError("Hermes memory tool could not save entry")
 
 
 def probe_capabilities(ctx: Any = None) -> dict[str, Any]:
@@ -664,6 +650,7 @@ def probe_capabilities(ctx: Any = None) -> dict[str, Any]:
     models_info = list_available_models()
     cfg = _load_hermes_config()
     img_ok, img_provider, img_model = _probe_image_gen_info(cfg)
+    memory_on = _probe_tool("memory")
     return {
         "llm": llm_available(ctx),
         "active_model": models_info["active"],
@@ -671,8 +658,8 @@ def probe_capabilities(ctx: Any = None) -> dict[str, Any]:
         "provider_override_allowed": models_info["trust"]["allow_provider_override"],
         "web_extract": _probe_tool("web_extract"),
         "web_search": _probe_tool("web_search"),
-        "memory": True,
-        "memory_tool": _probe_tool("memory"),
+        "memory": memory_on,
+        "memory_tool": memory_on,
         "image_generate": img_ok,
         "image_gen_provider": img_provider,
         "image_gen_model": img_model,
@@ -731,10 +718,101 @@ def generate_image(
     return None
 
 
+def is_safe_http_url(url: str) -> bool:
+    from urllib.parse import urlparse
+
+    clean = str(url or "").strip()
+    parsed = urlparse(clean)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc or not parsed.hostname:
+        return False
+    try:
+        from tools.url_safety import is_safe_url
+
+        return bool(is_safe_url(clean))
+    except Exception:
+        return False
+
+
+def safe_http_get(
+    url: str,
+    *,
+    headers: Optional[dict[str, str]] = None,
+    timeout: float = 15.0,
+    max_bytes: int = 16 * 1024 * 1024,
+    max_redirects: int = 5,
+) -> tuple[bytes, dict[str, str], str]:
+    from urllib.parse import urljoin
+    import urllib.error
+    import urllib.request
+
+    current = str(url or "").strip()
+    if not is_safe_http_url(current):
+        raise ValueError(f"URL is invalid or blocked by SSRF policy: {current!r}")
+
+    req_headers = {"User-Agent": "Hermes-SourceBook/0.1 (+https://github.com/abundantbeing/sourcebook)"}
+    if headers:
+        req_headers.update(headers)
+
+    try:
+        from tools.url_safety import create_ssrf_safe_client
+    except Exception:
+        create_ssrf_safe_client = None
+
+    if create_ssrf_safe_client is not None:
+        with create_ssrf_safe_client(timeout=timeout, follow_redirects=False) as client:
+            for _ in range(max_redirects + 1):
+                if not is_safe_http_url(current):
+                    raise ValueError(f"URL is invalid or blocked by SSRF policy: {current!r}")
+                with client.stream("GET", current, headers=req_headers) as resp:
+                    if getattr(resp, "is_redirect", False):
+                        loc = (getattr(resp, "headers", {}) or {}).get("location")
+                        if loc:
+                            nxt = urljoin(str(getattr(resp, "url", current)), str(loc))
+                        else:
+                            next_req = getattr(resp, "next_request", None)
+                            nxt = str(next_req.url) if next_req else ""
+                        if not nxt or not is_safe_http_url(nxt):
+                            raise ValueError(f"Redirect target blocked by SSRF policy: {nxt!r}")
+                        current = nxt
+                        continue
+                    resp.raise_for_status()
+                    chunks: list[bytes] = []
+                    total = 0
+                    for part in resp.iter_bytes():
+                        if not part:
+                            continue
+                        need = max_bytes - total
+                        if need <= 0:
+                            break
+                        chunks.append(part[:need])
+                        total += len(chunks[-1])
+                        if total >= max_bytes:
+                            break
+                    hdrs = {str(k).lower(): str(v) for k, v in (resp.headers or {}).items()}
+                    return b"".join(chunks), hdrs, str(getattr(resp, "url", current))
+        raise ValueError("Too many HTTP redirects")
+
+    class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req: Any, fp: Any, code: int, msg: str, hdrs: Any, newurl: str) -> Any:
+            resolved = urljoin(req.full_url, str(newurl))
+            if not is_safe_http_url(resolved):
+                raise ValueError(f"Redirect target blocked by SSRF policy: {resolved!r}")
+            return super().redirect_request(req, fp, code, msg, hdrs, resolved)
+
+    opener = urllib.request.build_opener(_SafeRedirectHandler())
+    req = urllib.request.Request(current, headers=req_headers)
+    with opener.open(req, timeout=timeout) as resp:
+        final_url = str(resp.geturl() or current)
+        if not is_safe_http_url(final_url):
+            raise ValueError(f"Redirect target blocked by SSRF policy: {final_url!r}")
+        raw = resp.read(max_bytes)
+        hdrs = {str(k).lower(): str(v) for k, v in (resp.headers or {}).items()}
+        return raw, hdrs, final_url
+
+
 def fetch_image_bytes(image_ref: str) -> Optional[tuple[bytes, str]]:
     """Resolve an image reference (local path, data URI, or safe HTTPS URL) into (bytes, ext)."""
     import base64
-    import urllib.request
 
     ref = str(image_ref or "").strip()
     if not ref:
@@ -746,16 +824,7 @@ def fetch_image_bytes(image_ref: str) -> Optional[tuple[bytes, str]]:
             ext = "jpeg" if "jpeg" in head or "jpg" in head else ("webp" if "webp" in head else "png")
             return raw, ext
         if ref.startswith(("http://", "https://")):
-            try:
-                from tools.url_safety import is_safe_url
-
-                if not is_safe_url(ref):
-                    return None
-            except Exception:
-                return None
-            req = urllib.request.Request(ref, headers={"User-Agent": "Hermes-SourceBook/0.1"})
-            with urllib.request.urlopen(req, timeout=25) as resp:  # noqa: S310
-                raw = resp.read(20 * 1024 * 1024)
+            raw, _, _ = safe_http_get(ref, headers={"User-Agent": "Hermes-SourceBook/0.1"}, timeout=25.0, max_bytes=20 * 1024 * 1024)
             ext = "jpeg" if raw.startswith(b"\xff\xd8\xff") else "png"
             return raw, ext
         p = Path(ref).expanduser()

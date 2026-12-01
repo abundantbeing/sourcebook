@@ -20,6 +20,7 @@ const ENGINE_LABELS = {
 export function AudioOverviewView({ nbId, artifact, onOpenChunk, onArtifactUpdated }) {
   const spec = artifact?.spec || {}
   const turns = spec.turns || []
+  const chapters = Array.isArray(spec.chapters) ? spec.chapters : []
   const [audioUrl, setAudioUrl] = useState('')
   const [audioBlob, setAudioBlob] = useState(null)
   const [loadingAudio, setLoadingAudio] = useState(false)
@@ -265,11 +266,26 @@ export function AudioOverviewView({ nbId, artifact, onOpenChunk, onArtifactUpdat
     }
   }
 
+  function jumpToTurn(turnIdx) {
+    const idx = Math.max(0, Math.min(Math.max(0, turns.length - 1), Number(turnIdx) || 0))
+    if (audioRef.current && audioUrl && audioRef.current.duration > 0 && turns.length > 0) {
+      audioRef.current.currentTime = (idx / turns.length) * audioRef.current.duration
+      audioRef.current.play().catch(() => {})
+      return
+    }
+    if (canBrowserSpeak && turns.length > 0) {
+      playBrowserSpeech(idx)
+    }
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div className="sb-inf-toolbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <span className="sb-kind-tag">{(spec.style || 'deep_dive').replace('_', ' ')}</span>
+          {spec.target_minutes ? (
+            <span className="sb-kind-tag">~{Math.round(spec.target_minutes)} min</span>
+          ) : null}
           <span style={{ fontSize: 12, color: 'var(--ui-text-secondary)' }}>
             {(spec.hosts || ['Alex', 'Maya']).join(' & ')} · <span className="sb-mono">{turns.length}</span> turns
           </span>
@@ -402,6 +418,24 @@ export function AudioOverviewView({ nbId, artifact, onOpenChunk, onArtifactUpdat
           {asking ? 'Hosts replying...' : 'Interrupt & Ask'}
         </button>
       </form>
+
+      {chapters.length > 0 ? (
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+          <span style={{ fontSize: 11, color: 'var(--ui-text-tertiary)', fontWeight: 600 }}>Chapters:</span>
+          {chapters.map((ch, idx) => (
+            <button
+              key={idx}
+              type="button"
+              className="sb-chip-q"
+              style={{ fontSize: 11, padding: '3px 8px' }}
+              onClick={() => jumpToTurn(ch.start_turn)}
+              title={ch.summary || ch.title}
+            >
+              {idx + 1}. {ch.title}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {turns.map((t, idx) => {

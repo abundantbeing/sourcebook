@@ -10,7 +10,14 @@ from . import runtime
 
 CITE_RE = re.compile(r"\[\[c:([a-zA-Z0-9_-]+:\d+)\]\]")
 _WORD_RE = re.compile(r"[a-z0-9]{2,}")
-_NUM_RE = re.compile(r"\b\d+(?:[.,]\d+)?%?\b")
+_CJK_RUN_RE = re.compile(
+    r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3040-\u309f\u30a0-\u30ff\u31f0-\u31ff\uac00-\ud7af\u1100-\u11ff\u3130-\u318f]+"
+)
+_SENTENCE_SPLIT_RE = re.compile(r"(?:(?<=[.!?])\s+|(?<=[。！？])\s*)(?!\[\[c:)")
+_NUM_RE = re.compile(
+    r"(?<!\d)\d{1,3}(?:[ \u00a0\u202f\u2009',]\d{3})+(?!\d)(?:[.,]\d+)?%?"
+    r"|(?<!\d)\d+(?:[.,]\d+)?%?"
+)
 
 _STOPWORDS = frozenset({
     "the", "and", "for", "that", "this", "with", "from", "have", "what", "when", "where",
@@ -120,7 +127,14 @@ def pack(chunks: Iterable[dict[str, Any]], titles: dict[str, str], budget_chars:
 
 
 def _content_tokens(text: str) -> set[str]:
-    return {_stem(t) for t in _WORD_RE.findall(text.lower()) if t not in _STOPWORDS and len(t) >= 3}
+    out = {_stem(t) for t in _WORD_RE.findall((text or "").lower()) if t not in _STOPWORDS and len(t) >= 2}
+    for run in _CJK_RUN_RE.findall(text or ""):
+        if len(run) == 1:
+            out.add(run)
+        else:
+            for i in range(len(run) - 1):
+                out.add(run[i : i + 2])
+    return out
 
 
 def _bigrams(text: str) -> set[tuple[str, str]]:
@@ -128,16 +142,33 @@ def _bigrams(text: str) -> set[tuple[str, str]]:
     return {(toks[i], toks[i + 1]) for i in range(len(toks) - 1)}
 
 
+def _normalize_number_token(token: str) -> str:
+    pct = "%" if token.endswith("%") else ""
+    core = token[:-1] if pct else token
+    m_grp = re.fullmatch(r"(\d{1,3}(?:[ \u00a0\u202f\u2009',]\d{3})+)(?:([.,])(\d+))?", core)
+    if m_grp:
+        int_part = re.sub(r"[ \u00a0\u202f\u2009',]", "", m_grp.group(1))
+        dec_part = m_grp.group(3)
+        return f"{int_part}.{dec_part}{pct}" if dec_part else f"{int_part}{pct}"
+    if "," in core and "." not in core:
+        parts = core.split(",", 1)
+        if len(parts[1]) == 3 and 1 <= len(parts[0]) <= 3:
+            return f"{parts[0]}{parts[1]}{pct}"
+        return f"{parts[0]}.{parts[1]}{pct}"
+    return f"{core}{pct}"
+
+
 def _extract_numbers(text: str) -> set[str]:
-    return {m.group(0).replace(",", "") for m in _NUM_RE.finditer(text or "")}
+    return {_normalize_number_token(m.group(0)) for m in _NUM_RE.finditer(text or "") if m.group(0)}
 
 
 def _split_sentences(text: str) -> list[str]:
     clean = re.sub(r"\s+", " ", (text or "").strip())
     if not clean:
         return []
-    parts = re.split(r"(?<=[.!?])\s+(?!\[\[c:)", clean)
-    return [p.strip() for p in parts if len(p.strip()) >= 20]
+    parts = _SENTENCE_SPLIT_RE.split(clean)
+    min_len = 10 if _CJK_RUN_RE.search(clean) else 20
+    return [p.strip() for p in parts if len(p.strip()) >= min_len]
 
 
 def validate(answer: str, allowed_ids: set[str]) -> tuple[str, list[str], dict[str, Any]]:
@@ -155,7 +186,7 @@ def validate(answer: str, allowed_ids: set[str]) -> tuple[str, list[str], dict[s
     lines = [ln.strip() for ln in clean.splitlines() if ln.strip() and not ln.strip().startswith(("#", "```", "|---"))]
     factual: list[str] = []
     for ln in lines:
-        for sent in re.split(r"(?<=[.!?])\s+(?!\[\[c:)", ln):
+        for sent in _SENTENCE_SPLIT_RE.split(ln):
             if len(sent.strip()) >= 35:
                 factual.append(sent)
     if not factual:
@@ -186,7 +217,7 @@ def verify_claims(
         if in_code or not ln or ln.startswith("#") or ln.startswith("|---"):
             continue
         ln_clean = re.sub(r"^(?:[-*+]|\d+\.)\s+", "", ln)
-        for sent in re.split(r"(?<=[.!?])\s+(?!\[\[c:)", ln_clean):
+        for sent in _SENTENCE_SPLIT_RE.split(ln_clean):
             raw_sent = sent.strip()
             if len(raw_sent) < 28:
                 continue
@@ -222,9 +253,10 @@ def verify_claims(
 
                 tok_overlap = (len(claim_toks & ch_toks) / len(claim_toks)) if claim_toks else 1.0
                 bi_bonus = (0.18 * len(claim_bi & ch_bi) / max(1, len(claim_bi))) if claim_bi else 0.0
+                ch_base = ch_nums | {x.rstrip("%") for x in ch_nums}
                 num_score = 1.0
                 if claim_nums:
-                    matched_nums = sum(1 for n in claim_nums if n in ch_nums or n.rstrip("%") in ch_nums)
+                    matched_nums = sum(1 for n in claim_nums if n in ch_base or n.rstrip("%") in ch_base)
                     num_score = matched_nums / len(claim_nums)
                 score = min(1.0, tok_overlap * 0.85 + bi_bonus + (0.15 * num_score if claim_nums else 0.0))
 
@@ -252,8 +284,11 @@ def verify_claims(
                 best_score = max(best_score, min(1.0, synth_overlap))
 
             if cites and claim_nums:
-                missing_nums = [n for n in claim_nums if n not in combined_nums and n.rstrip("%") not in combined_nums]
-                if missing_nums and len(missing_nums) == len(claim_nums):
+                combined_base = combined_nums | {x.rstrip("%") for x in combined_nums}
+                missing_nums = [
+                    n for n in claim_nums if n not in combined_base and n.rstrip("%") not in combined_base
+                ]
+                if missing_nums:
                     numeric_mismatch = True
 
             if not cites:
@@ -287,34 +322,46 @@ def extractive_answer(
     titles: dict[str, str],
     *,
     strict: bool = False,
+    max_picks: int = 8,
 ) -> tuple[str, list[str], dict[str, Any]]:
     """Deterministic local synthesis over hybrid chunks when no LLM provider is configured."""
+    q_clean = (query or "").strip()
+    q_low = q_clean.lower()
     q_toks = _content_tokens(query)
+    raw_terms = [t.lower() for t in re.findall(r"\S+", q_clean) if len(t) >= 2 and t.lower() not in _STOPWORDS]
     scored: list[tuple[float, str, str, str]] = []
     for ch in chunks:
         cid = str(ch["id"])
         src_title = titles.get(str(ch.get("source_id") or ""), str(ch.get("source_id") or ""))
         for sent in _split_sentences(str(ch.get("text") or "")):
             cleaned = re.sub(r"^#+\s*", "", sent).strip()
-            if len(cleaned) < 28 or cleaned.startswith("|") or cleaned.startswith("<!--"):
+            if len(cleaned) < 20 or cleaned.startswith("|") or cleaned.startswith("<!--"):
                 continue
+            c_low = cleaned.lower()
             s_toks = _content_tokens(cleaned)
             overlap = len(q_toks & s_toks) if q_toks else 1
-            score = (overlap * 3.0) + (0.4 if any(ch.isdigit() for ch in cleaned) else 0.0)
+            literal_hits = sum(1 for term in raw_terms if term in c_low) if raw_terms else 0
+            phrase_bonus = 6.0 if (len(q_low) >= 4 and q_low in c_low) else 0.0
+            score = (
+                (overlap * 3.0)
+                + (literal_hits * 2.5)
+                + phrase_bonus
+                + (0.4 if any(ch.isdigit() for ch in cleaned) else 0.0)
+            )
             scored.append((score, cid, src_title, cleaned))
 
     scored.sort(key=lambda x: x[0], reverse=True)
     picked: list[tuple[str, str, str]] = []
     seen_text: set[str] = set()
     for sc, cid, stitle, sent in scored:
-        if strict and q_toks and sc < 1.0:
+        if strict and (q_toks or raw_terms) and sc < 1.0:
             continue
         key = sent[:80].lower()
         if key in seen_text:
             continue
         seen_text.add(key)
         picked.append((cid, stitle, sent))
-        if len(picked) >= 5:
+        if len(picked) >= max(5, max_picks):
             break
 
     if not picked:

@@ -320,7 +320,7 @@ def test_extractive_studio_all_eight_kinds_audio_followup_and_exports(isolated_d
 def test_register_matches_plugin_yaml_and_pre_llm_call(isolated_data_dir: Path) -> None:
     sourcebook = _load_sourcebook_pkg()
     manifest = yaml.safe_load((REPO_ROOT / "plugin.yaml").read_text(encoding="utf-8"))
-    assert manifest["version"] == "0.1.0"
+    assert manifest["version"] == "0.1.1"
 
     class FakeCtx:
         def __init__(self) -> None:
@@ -329,7 +329,7 @@ def test_register_matches_plugin_yaml_and_pre_llm_call(isolated_data_dir: Path) 
             self.commands: dict[str, Any] = {}
             self.aux_tasks: list[str] = []
             self.rpcs: list[str] = []
-            self.skills: list[str] = []
+            self.skills: list[tuple[str, Path]] = []
 
         def register_auxiliary_task(self, name: str, **kw: Any) -> None:
             self.aux_tasks.append(name)
@@ -347,7 +347,7 @@ def test_register_matches_plugin_yaml_and_pre_llm_call(isolated_data_dir: Path) 
             self.rpcs.append(name)
 
         def register_skill(self, name: str, path: Path) -> None:
-            self.skills.append(name)
+            self.skills.append((name, path))
 
     ctx = FakeCtx()
     sourcebook.register(ctx)
@@ -357,6 +357,10 @@ def test_register_matches_plugin_yaml_and_pre_llm_call(isolated_data_dir: Path) 
     assert "sourcebook" in ctx.commands
     assert "sourcebook_chat" in ctx.aux_tasks
     assert "sourcebook_audio" in ctx.aux_tasks
+    skill_names = {name for name, _ in ctx.skills}
+    assert {"research-notebook", "slide-deck-craft"}.issubset(skill_names)
+    for _, spath in ctx.skills:
+        assert spath.name == "SKILL.md" and spath.is_file()
 
     nb = sourcebook.store.create_notebook("Bound Session")
     sourcebook.store.add_source(nb["id"], "Notes", "Quantum error correction uses surface codes with logical error rates below 1%.", kind="text")
@@ -386,7 +390,7 @@ def test_dashboard_plugin_api_routes(isolated_data_dir: Path) -> None:
 
     ping = client.get("/api/plugins/sourcebook/ping").json()
     assert ping["ok"] is True
-    assert ping["version"] == "0.1.0"
+    assert ping["version"] == "0.1.1"
     assert "active" in client.get("/api/plugins/sourcebook/models").json()
 
     nb = client.post("/api/plugins/sourcebook/notebooks", json={"title": "API Test"}).json()
@@ -599,7 +603,14 @@ def test_spoken_podcast_interrupt_followup_audio(isolated_data_dir: Path, monkey
 
 
 def test_deep_research_skips_thin_pages(isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import types
     import sourcebook
+
+    fake_tools = types.ModuleType("tools")
+    fake_safety = types.ModuleType("tools.url_safety")
+    fake_safety.is_safe_url = lambda u: str(u).startswith("https://")
+    monkeypatch.setitem(sys.modules, "tools", fake_tools)
+    monkeypatch.setitem(sys.modules, "tools.url_safety", fake_safety)
 
     nb = sourcebook.store.create_notebook("Thin Page Lab")
     monkeypatch.setattr(
@@ -622,8 +633,92 @@ def test_deep_research_skips_thin_pages(isolated_data_dir: Path, monkeypatch: py
     assert len(sourcebook.store.list_sources(nb["id"])) == 1
 
 
-def test_deep_research_auto_ingest_and_briefing(isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_deep_research_parses_data_web_and_filters_offtopic(isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import types
     import sourcebook
+
+    fake_tools = types.ModuleType("tools")
+    fake_safety = types.ModuleType("tools.url_safety")
+    fake_safety.is_safe_url = lambda u: str(u).startswith("https://")
+    monkeypatch.setitem(sys.modules, "tools", fake_tools)
+    monkeypatch.setitem(sys.modules, "tools.url_safety", fake_safety)
+
+    monkeypatch.setattr(
+        sourcebook.runtime,
+        "dispatch_tool",
+        lambda name, args, ctx=None: json.dumps({
+            "success": True,
+            "data": {
+                "web": [
+                    {
+                        "title": "Enterprise Sales Forecasting Guide",
+                        "url": "https://example.org/sales-forecasting",
+                        "description": "Quarterly quota attainment benchmarks.",
+                    }
+                ]
+            },
+        }),
+    )
+    parsed_hits = sourcebook.ingest.discover_web_sources("enterprise sales forecasting", limit=5)
+    assert len(parsed_hits) == 1
+    assert parsed_hits[0]["url"] == "https://example.org/sales-forecasting"
+
+    nb = sourcebook.store.create_notebook("Discovery Relevance")
+    monkeypatch.setattr(
+        sourcebook.ingest,
+        "discover_web_sources",
+        lambda q, limit=8, ctx=None: [
+            {
+                "title": "Madden NFL Roster Ratings",
+                "url": "https://example.org/madden-nfl",
+                "domain": "example.org",
+                "snippet": "Football simulation stats",
+                "via": "ddg",
+            },
+            {
+                "title": "Enterprise Sales Pipeline Benchmarks",
+                "url": "https://docs.example.net/pipeline",
+                "domain": "docs.example.net",
+                "snippet": "B2B conversion stages",
+                "via": "ddg",
+            },
+        ],
+    )
+    monkeypatch.setattr(
+        sourcebook.ingest,
+        "extract_url",
+        lambda url, ctx=None: (url, "# Pipeline\n\n" + "Enterprise sales conversion rates improve with structured stages. " * 45, {}),
+    )
+    res = sourcebook.ingest.deep_research_ingest(nb["id"], "enterprise sales pipeline", depth="quick")
+    assert res["dropped_offtopic"] >= 1
+    assert [i["url"] for i in res["ingested"]] == ["https://docs.example.net/pipeline"]
+
+    monkeypatch.setattr(
+        sourcebook.ingest,
+        "discover_web_sources",
+        lambda q, limit=8, ctx=None: [
+            {
+                "title": "Unrelated Sports Blog",
+                "url": "https://example.org/sports",
+                "domain": "example.org",
+                "snippet": "Basketball scores",
+                "via": "ddg",
+            }
+        ],
+    )
+    with pytest.raises(RuntimeError, match="Deep research discovered no on-topic sources"):
+        sourcebook.ingest.deep_research_ingest(nb["id"], "quantum error correction", depth="quick")
+
+
+def test_deep_research_auto_ingest_and_briefing(isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import types
+    import sourcebook
+
+    fake_tools = types.ModuleType("tools")
+    fake_safety = types.ModuleType("tools.url_safety")
+    fake_safety.is_safe_url = lambda u: str(u).startswith("https://")
+    monkeypatch.setitem(sys.modules, "tools", fake_tools)
+    monkeypatch.setitem(sys.modules, "tools.url_safety", fake_safety)
 
     nb = sourcebook.store.create_notebook("Deep Research Lab")
     monkeypatch.setattr(
@@ -682,7 +777,7 @@ def test_visual_pdf_page_preview_with_highlight(isolated_data_dir: Path) -> None
 
 
 def test_cross_notebook_search_and_hermes_memory_bridge(isolated_data_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    import sourcebook
+    sourcebook = _load_sourcebook_pkg()
 
     monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes_home"))
     monkeypatch.setattr(sourcebook.runtime, "_probe_tool", lambda name: False)
@@ -697,6 +792,23 @@ def test_cross_notebook_search_and_hermes_memory_bridge(isolated_data_dir: Path,
     scoped_hits = sourcebook.store.search_all_notebooks("OAuth tokens redacted", nb_filter=nb1["id"])
     assert all(h["notebook_id"] == nb1["id"] for h in scoped_hits)
 
+    with pytest.raises(ValueError, match="Hermes memory is disabled"):
+        sourcebook.save_to_memory(
+            nb1["id"],
+            "WAL snapshot isolation maintains 6 ms p95 latency under mixed workloads [[c:s_123456:0]].",
+            title="WAL Latency",
+            citations=[f"{s1['id']}:0"],
+        )
+    assert not (tmp_path / "hermes_home" / "memories" / "MEMORY.md").exists()
+
+    dispatched: list[tuple[str, dict[str, Any]]] = []
+    monkeypatch.setattr(sourcebook.runtime, "_probe_tool", lambda name: name == "memory")
+
+    def fake_memory_dispatch(tool_name: str, args: dict[str, Any], ctx: Any = None) -> str:
+        dispatched.append((tool_name, args))
+        return json.dumps({"success": True, "message": "Saved via native memory tool"})
+
+    monkeypatch.setattr(sourcebook.runtime, "dispatch_tool", fake_memory_dispatch)
     mem_res = sourcebook.save_to_memory(
         nb1["id"],
         "WAL snapshot isolation maintains 6 ms p95 latency under mixed workloads [[c:s_123456:0]].",
@@ -704,12 +816,140 @@ def test_cross_notebook_search_and_hermes_memory_bridge(isolated_data_dir: Path,
         citations=[f"{s1['id']}:0"],
     )
     assert mem_res["saved"] is True
-    mem_file = tmp_path / "hermes_home" / "memories" / "MEMORY.md"
-    assert mem_file.is_file()
-    txt = mem_file.read_text(encoding="utf-8")
-    assert "[SourceBook · Alpha Storage]" in txt
-    assert "WAL.md" in txt
-    assert "[[c:" not in txt
+    assert mem_res["backend"] == "hermes_memory_tool"
+    assert dispatched and dispatched[0][0] == "memory"
+    saved_txt = dispatched[0][1]["operations"][0]["content"]
+    assert "[SourceBook · Alpha Storage]" in saved_txt
+    assert "WAL.md" in saved_txt
+    assert "[[c:" not in saved_txt
+
+    import types
+
+    store_dispatched: list[tuple[str, dict[str, Any], Any]] = []
+    fake_store_obj = object()
+    fake_mem_mod = types.ModuleType("tools.memory_tool")
+    fake_mem_mod.load_on_disk_store = lambda: fake_store_obj
+    monkeypatch.setitem(sys.modules, "tools.memory_tool", fake_mem_mod)
+
+    fake_reg = types.SimpleNamespace(
+        dispatch=lambda name, args, **kw: (
+            store_dispatched.append((name, args, kw.get("store")))
+            or json.dumps({"success": True, "message": "Saved via on-disk store"})
+        )
+    )
+    fake_reg_mod = types.ModuleType("tools.registry")
+    fake_reg_mod.registry = fake_reg
+    monkeypatch.setitem(sys.modules, "tools.registry", fake_reg_mod)
+    monkeypatch.setattr(
+        sourcebook.runtime,
+        "dispatch_tool",
+        lambda name, args, ctx=None: json.dumps({"success": False, "error": "Memory is not available. It may be disabled in config or this environment."}),
+    )
+    hydrated_res = sourcebook.save_to_memory(nb1["id"], "Hydrated store path persists safely.")
+    assert hydrated_res["saved"] is True
+    assert store_dispatched and store_dispatched[0][2] is fake_store_obj
+
+
+def test_ssrf_redirect_and_fail_closed_url_guard(isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import http.server
+    import threading
+    import types
+
+    sourcebook = _load_sourcebook_pkg()
+    monkeypatch.delitem(sys.modules, "tools.url_safety", raising=False)
+    monkeypatch.delitem(sys.modules, "tools", raising=False)
+
+    class _BlockToolsSafety:
+        def find_spec(self, fullname: str, path: Any = None, target: Any = None) -> Any:
+            if fullname == "tools" or fullname == "tools.url_safety":
+                raise ImportError("tools.url_safety disabled")
+            return None
+
+    blocker = _BlockToolsSafety()
+    sys.meta_path.insert(0, blocker)
+    try:
+        assert sourcebook.ingest._is_url_safe("https://example.com/article") is False
+        assert sourcebook.runtime.is_safe_http_url("http://127.0.0.1/private") is False
+    finally:
+        sys.meta_path.remove(blocker)
+
+    class _Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            if self.path == "/start":
+                self.send_response(302)
+                self.send_header("Location", f"http://127.0.0.1:{self.server.server_port}/private")
+                self.end_headers()
+                return
+            if self.path == "/private":
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain")
+                self.end_headers()
+                self.wfile.write(b"PRIVATE-REDIRECT-TARGET")
+                return
+            self.send_response(404)
+            self.end_headers()
+
+        def log_message(self, format: str, *args: Any) -> None:
+            return
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    port = srv.server_port
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+
+    fake_tools = types.ModuleType("tools")
+    fake_safety = types.ModuleType("tools.url_safety")
+    fake_safety.is_safe_url = lambda u: "/start" in str(u) and "/private" not in str(u)
+    monkeypatch.setitem(sys.modules, "tools", fake_tools)
+    monkeypatch.setitem(sys.modules, "tools.url_safety", fake_safety)
+    monkeypatch.setattr(sourcebook.runtime, "_probe_tool", lambda name: False)
+
+    try:
+        with pytest.raises(ValueError, match="blocked by SSRF policy"):
+            sourcebook.ingest.extract_url(f"http://127.0.0.1:{port}/start")
+        assert sourcebook.runtime.fetch_image_bytes(f"http://127.0.0.1:{port}/start") is None
+
+        class _FakeStreamResp:
+            def __init__(self, target_url: str, redirect_to: str = "", body: bytes = b"") -> None:
+                self.url = target_url
+                self.is_redirect = bool(redirect_to)
+                self.headers = {"location": redirect_to} if redirect_to else {"content-type": "text/plain"}
+                self._body = body
+
+            def __enter__(self) -> "_FakeStreamResp":
+                return self
+
+            def __exit__(self, *args: Any) -> None:
+                return None
+
+            def raise_for_status(self) -> None:
+                return None
+
+            def iter_bytes(self) -> Any:
+                yield self._body[:4]
+                yield self._body[4:]
+
+        class _FakeClient:
+            def __enter__(self) -> "_FakeClient":
+                return self
+
+            def __exit__(self, *args: Any) -> None:
+                return None
+
+            def stream(self, method: str, target_url: str, headers: Any = None) -> _FakeStreamResp:
+                if "/start" in target_url:
+                    return _FakeStreamResp(target_url, redirect_to=f"http://127.0.0.1:{port}/private")
+                return _FakeStreamResp(target_url, body=b"0123456789ABCDEF")
+
+        fake_safety.create_ssrf_safe_client = lambda **kw: _FakeClient()
+        with pytest.raises(ValueError, match="Redirect target blocked by SSRF policy"):
+            sourcebook.runtime.safe_http_get(f"http://127.0.0.1:{port}/start")
+        fake_safety.is_safe_url = lambda u: "ok" in str(u)
+        bounded_raw, _, _ = sourcebook.runtime.safe_http_get("https://example.org/ok", max_bytes=6)
+        assert bounded_raw == b"012345"
+    finally:
+        srv.shutdown()
+        srv.server_close()
 
 
 def test_desktop_bundle_passes_syntax_and_house_lint() -> None:
@@ -719,3 +959,291 @@ def test_desktop_bundle_passes_syntax_and_house_lint() -> None:
     assert r1.returncode == 0, r1.stderr
     r2 = subprocess.run(["node", str(REPO_ROOT / "tests" / "lint_desktop.mjs")], capture_output=True, text=True, check=False)
     assert r2.returncode == 0, r2.stdout + r2.stderr
+
+
+def test_45_doc_exact_regex_and_deep_find_lookup(isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sourcebook = _load_sourcebook_pkg()
+    monkeypatch.setenv("SOURCEBOOK_CONTEXT_BUDGET_CHARS", "12000")
+
+    nb = sourcebook.store.create_notebook("45 Doc Corpus")
+    filler = "General distributed consensus, replicated state machines, and storage compaction notes. " * 22
+    src_ids: list[str] = []
+    for idx in range(45):
+        body = f"# Document {idx:02d}\n\n{filler}\n"
+        if idx == 36:
+            body += "\n## Special Calibration\n\nThe zx9-calibration-token settles at 42.7ms under peak fanout.\n"
+        if idx in (11, 40):
+            body += "\n## Failover\n\nCanary failover window must stay under 180 seconds.\n"
+        s = sourcebook.store.add_source(nb["id"], f"doc_{idx:02d}.md", body, kind="markdown")
+        src_ids.append(s["id"])
+
+    exact_res = sourcebook.store.find_passages(nb["id"], "zx9-calibration-token", mode="exact")
+    assert exact_res["sources_scanned"] == 45
+    assert exact_res["sources_matched"] == 1
+    assert exact_res["hits"][0]["source_id"] == src_ids[36]
+
+    regex_res = sourcebook.store.find_passages(nb["id"], r"42\.\d+ms", mode="regex")
+    assert regex_res["sources_matched"] == 1
+    assert regex_res["hits"][0]["source_id"] == src_ids[36]
+
+    missing_res = sourcebook.store.find_passages(nb["id"], "nonexistent-marker-999", mode="exact")
+    assert missing_res["total_hits"] == 0
+    assert missing_res["hits"] == []
+
+    outline = sourcebook.store.corpus_outline(nb["id"])
+    assert len(outline) == 45
+
+    deep_ans = sourcebook.ask(nb["id"], "Where does zx9-calibration-token appear?", mode="deep_find", extractive=True)
+    assert any(cid.startswith(src_ids[36]) for cid in deep_ans["citations"])
+    assert deep_ans["retrieval"]["sources_scanned"] == 45
+    assert deep_ans["retrieval"]["mode"] == "deep_find"
+
+    exact_ans = sourcebook.ask(nb["id"], "zx9-calibration-token", mode="exact", extractive=True)
+    assert any(cid.startswith(src_ids[36]) for cid in exact_ans["citations"])
+    assert exact_ans["retrieval"]["exact_hits"] >= 1
+
+    zero_ans = sourcebook.ask(nb["id"], "completely-absent-symbol-abc123", mode="exact", extractive=True)
+    assert zero_ans["citations"] == []
+    assert "No exact matches found" in zero_ans["answer"]
+
+
+def test_mindmap_depth_crosslinks_and_expand_node(isolated_data_dir: Path) -> None:
+    sourcebook = _load_sourcebook_pkg()
+    nb = sourcebook.store.create_notebook("MindMap Interactive")
+    sourcebook.store.add_source(
+        nb["id"],
+        "Storage.md",
+        (
+            "# Storage Engine\n\n"
+            "Write-ahead logging isolates readers and boosts throughput by 4x across concurrent queries.\n\n"
+            "## Checkpointing\n\n"
+            "Adaptive checkpointing avoids tail latency spikes and bounds recovery replay time to 120ms.\n\n"
+            "## Indexing\n\n"
+            "FTS5 Porter stemming pairs with hashed local vectors for hybrid semantic recall.\n"
+        ),
+        kind="markdown",
+    )
+    sourcebook.store.add_source(
+        nb["id"],
+        "Scheduler.md",
+        (
+            "# Worker Scheduler\n\n"
+            "Work-stealing queues keep CPU utilization balanced and cut tail latency spikes during batch indexing.\n\n"
+            "## Backpressure\n\n"
+            "Bounded semaphore queues prevent memory exhaustion under heavy ingestion throughput.\n"
+        ),
+        kind="markdown",
+    )
+
+    art = sourcebook.make(nb["id"], "mindmap", {"depth": "comprehensive", "extractive": True})
+    spec = art["spec"]
+    assert spec["root"]["children"]
+    assert any(len(ch.get("summary") or "") > 40 for ch in spec["root"]["children"])
+    assert isinstance(spec.get("links"), list) and len(spec["links"]) >= 1
+
+    target_node_id = spec["root"]["children"][0]["id"]
+    before_kids = len(spec["root"]["children"][0].get("children") or [])
+    expanded = sourcebook.expand_mindmap_node(nb["id"], art["id"], target_node_id, prompt="tail latency spikes")
+    after_kids = len(expanded["spec"]["root"]["children"][0].get("children") or [])
+    assert after_kids > before_kids
+
+
+def test_audio_overview_custom_duration_and_unclipped_tts(isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sourcebook = _load_sourcebook_pkg()
+    nb = sourcebook.store.create_notebook("Long Podcast")
+    paragraphs = [
+        f"## Finding {i}\n\nBenchmark trial {i} demonstrated {10 + i}% throughput improvement with {20 + i}ms p95 latency across distributed replicas."
+        for i in range(1, 20)
+    ]
+    sourcebook.store.add_source(nb["id"], "Benchmarks.md", "# Trials\n\n" + "\n\n".join(paragraphs), kind="markdown")
+
+    short_art = sourcebook.make(nb["id"], "audio", {"target_minutes": 2, "extractive": True, "skip_audio": True})
+    long_art = sourcebook.make(nb["id"], "audio", {"target_minutes": 18, "extractive": True, "skip_audio": True})
+
+    assert short_art["spec"]["target_minutes"] == 2
+    assert long_art["spec"]["target_minutes"] == 18
+    assert len(short_art["spec"]["turns"]) <= 10
+    assert len(long_art["spec"]["turns"]) >= 40
+    assert len(long_art["spec"].get("chapters") or []) >= 2
+
+    calls: list[str] = []
+    monkeypatch.setattr(sourcebook.runtime, "_probe_tool", lambda name: name == "text_to_speech")
+
+    def fake_dispatch(tool_name: str, args: dict[str, Any], ctx: Any = None) -> None:
+        calls.append(args["text"])
+        Path(args["output_path"]).write_bytes(b"ID3" + (b"\x00" * 512))
+
+    monkeypatch.setattr(sourcebook.runtime, "dispatch_tool", fake_dispatch)
+    turns = [{"speaker": "Alex" if i % 2 == 0 else "Maya", "text": f"Turn {i} spoken sentence."} for i in range(22)]
+    audio_bytes, engine = sourcebook.audio.synthesize_dialogue_with_engine(turns)
+    assert engine == "hermes_tts"
+    assert audio_bytes is not None and len(audio_bytes) > 512
+    assert len(calls) == 22
+
+
+def test_universal_studio_revise_and_v011_api_routes(isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    sourcebook = _load_sourcebook_pkg()
+    spec = importlib.util.spec_from_file_location("sourcebook_api_v011_mod", REPO_ROOT / "dashboard" / "plugin_api.py")
+    assert spec and spec.loader
+    api_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(api_mod)
+
+    app = FastAPI()
+    app.include_router(api_mod.router, prefix="/api/plugins/sourcebook")
+    client = TestClient(app)
+
+    nb = client.post("/api/plugins/sourcebook/notebooks", json={"title": "V011 API"}).json()
+    client.post(
+        f"/api/plugins/sourcebook/notebooks/{nb['id']}/sources",
+        json={
+            "title": "System Notes",
+            "text": "# Kernel\n\nLock-free ring buffers achieve 12.4M ops/sec under contention.\n\n## Cache\n\nEpoch-based reclamation cuts pause jitter to 80us.",
+            "kind": "markdown",
+        },
+    )
+
+    outline = client.get(f"/api/plugins/sourcebook/notebooks/{nb['id']}/sources/outline")
+    assert outline.status_code == 200
+    assert len(outline.json()) == 1
+
+    find_exact = client.post(
+        f"/api/plugins/sourcebook/notebooks/{nb['id']}/find",
+        json={"query": "12.4M ops/sec", "mode": "exact"},
+    )
+    assert find_exact.status_code == 200
+    assert find_exact.json()["total_hits"] == 1
+
+    bad_regex = client.post(
+        f"/api/plugins/sourcebook/notebooks/{nb['id']}/find",
+        json={"query": "[unclosed", "mode": "regex"},
+    )
+    assert bad_regex.status_code == 400
+
+    search_exact = client.get("/api/plugins/sourcebook/search", params={"q": "80us", "nb": nb["id"], "mode": "exact"})
+    assert search_exact.status_code == 200
+    assert len(search_exact.json()) == 1
+
+    fake_mp3 = b"ID3" + (b"\x00" * 1024)
+    monkeypatch.setattr(sourcebook.audio, "synthesize_dialogue_mp3", lambda turns, **kw: fake_mp3)
+
+    report_art = sourcebook.make(nb["id"], "report", {"extractive": True})
+    revised_report = sourcebook.revise_artifact(nb["id"], report_art["id"], "Focus on cache reclamation jitter", {"extractive": True})
+    assert "Focused revision" in revised_report["spec"]["markdown"]
+
+    audio_art = sourcebook.make(nb["id"], "audio", {"target_minutes": 3, "extractive": True})
+    assert audio_art["has_audio"] is True
+    revised_audio = sourcebook.revise_artifact(nb["id"], audio_art["id"], "Extend deeper on ring buffers", {"target_minutes": 10, "extractive": True})
+    assert revised_audio["has_audio"] is True
+    assert len(revised_audio["spec"]["turns"]) > len(audio_art["spec"]["turns"])
+
+    mm_art = sourcebook.make(nb["id"], "mindmap", {"extractive": True})
+    root_id = mm_art["spec"]["root"]["id"]
+    exp_job = client.post(
+        f"/api/plugins/sourcebook/notebooks/{nb['id']}/artifacts/{mm_art['id']}/mindmap/expand",
+        json={"node_id": root_id, "prompt": "cache reclamation"},
+    )
+    assert exp_job.status_code == 200
+    jid = exp_job.json()["job"]
+    st = {}
+    for _ in range(40):
+        st = client.get(f"/api/plugins/sourcebook/jobs/{jid}").json()
+        if st["status"] in ("done", "error"):
+            break
+        time.sleep(0.05)
+    assert st["status"] == "done"
+
+
+def test_claim_ledger_thousands_separators_and_strict_numeric_guard(isolated_data_dir: Path) -> None:
+    sourcebook = _load_sourcebook_pkg()
+    g = sourcebook.ground
+
+    assert g._extract_numbers("Revenue reached 350 000 EUR and 1\u00a0250\u202f000 USD.") == {"350000", "1250000"}
+    assert g._extract_numbers("Growth hit 1 250,75% on 1,500 orders.") == {"1250.75%", "1500"}
+    assert g._extract_numbers("Taux de 14,5% sur 1'250'000 unités.") == {"14.5%", "1250000"}
+
+    chunks_by_id = {
+        "s_fr1:0": {
+            "id": "s_fr1:0",
+            "source_id": "s_fr1",
+            "text": "Le chiffre d'affaires annuel atteint 350 000 euros en 2025 avec 14,5% de marge.",
+        }
+    }
+    titles = {"s_fr1": "Rapport Financier"}
+
+    accurate = g.verify_claims(
+        "Le chiffre d'affaires annuel atteint 350 000 euros en 2025 avec 14.5% de marge [[c:s_fr1:0]].",
+        chunks_by_id,
+        titles,
+    )
+    assert accurate and accurate[0]["verdict"] == "supported"
+    assert accurate[0]["numeric_mismatch"] is False
+
+    fabricated_thousands = g.verify_claims(
+        "Le chiffre d'affaires annuel atteint 150 000 euros selon le bilan [[c:s_fr1:0]].",
+        chunks_by_id,
+        titles,
+    )
+    assert fabricated_thousands and fabricated_thousands[0]["verdict"] == "partial"
+    assert fabricated_thousands[0]["numeric_mismatch"] is True
+
+    partial_hallucination = g.verify_claims(
+        "Le chiffre d'affaires atteint 350 000 euros en 2025 avec 99% de marge [[c:s_fr1:0]].",
+        chunks_by_id,
+        titles,
+    )
+    assert partial_hallucination and partial_hallucination[0]["verdict"] == "partial"
+    assert partial_hallucination[0]["numeric_mismatch"] is True
+
+
+def test_cjk_tokenization_search_and_migration(isolated_data_dir: Path) -> None:
+    import sqlite3
+
+    sourcebook = _load_sourcebook_pkg()
+    nb = sourcebook.store.create_notebook("CJK Search Lab")
+    target = sourcebook.store.add_source(
+        nb["id"],
+        "Cloud Drive Notes",
+        "我们的云盘提供全文检索、智能摘要与 AI 搜索功能，支持离线同步。",
+        kind="markdown",
+    )
+    sourcebook.store.add_source(
+        nb["id"],
+        "English AI Benchmarks",
+        "Our AI agent runs distributed AI inference and AI evaluation pipelines for AI teams.",
+        kind="markdown",
+    )
+    sourcebook.store.add_source(
+        nb["id"],
+        "Japanese & Korean Specs",
+        "高速検索エンジンの比較結果と、분산 검색 엔진 성능 벤치마크 보고서です。",
+        kind="markdown",
+    )
+
+    zh_hits = sourcebook.store.search(nb["id"], "云盘有哪些 AI 功能", k=3)
+    assert zh_hits
+    assert zh_hits[0]["source_id"] == target["id"]
+
+    ja_hits = sourcebook.store.search(nb["id"], "検索エンジン", k=3)
+    assert ja_hits and "高速検索エンジン" in ja_hits[0]["text"]
+
+    ko_hits = sourcebook.store.search(nb["id"], "검색 엔진 성능", k=3)
+    assert ko_hits and "분산 검색 엔진" in ko_hits[0]["text"]
+
+    en_short = sourcebook.store.search(nb["id"], "AI", k=3)
+    assert en_short and any("AI" in h["text"] for h in en_short)
+
+    db_path = sourcebook.store.nb_dir(nb["id"]) / "index.sqlite"
+    with sqlite3.connect(str(db_path)) as con:
+        con.execute("PRAGMA user_version = 1")
+        row = con.execute("SELECT id, source_id, text, heading FROM chunks WHERE source_id=?", (target["id"],)).fetchone()
+        con.execute("DELETE FROM chunks_fts WHERE id=?", (row[0],))
+        con.execute("INSERT INTO chunks_fts(id, source_id, text, heading) VALUES(?,?,?,?)", row)
+        con.commit()
+
+    upgraded_hits = sourcebook.store.search(nb["id"], "离线同步", k=3)
+    assert upgraded_hits and upgraded_hits[0]["source_id"] == target["id"]
+    with sqlite3.connect(str(db_path)) as con:
+        assert con.execute("PRAGMA user_version").fetchone()[0] == 2

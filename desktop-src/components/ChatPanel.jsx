@@ -18,6 +18,12 @@ const LENGTHS = [
   { id: 'long', label: 'Deep' }
 ]
 
+const ASK_MODES = [
+  { id: 'auto', label: 'Auto' },
+  { id: 'deep_find', label: 'Deep Find' },
+  { id: 'exact', label: 'Exact Match' }
+]
+
 export function ChatPanel({
   ctx,
   notebook,
@@ -27,6 +33,9 @@ export function ChatPanel({
   contradictions,
   coverage,
   centerTab,
+  chatDraft,
+  onClearChatDraft,
+  onOpenSearch,
   onChangeCenterTab,
   onPatchNotebook,
   onOpenChunk,
@@ -41,11 +50,23 @@ export function ChatPanel({
   const [partialText, setPartialText] = useState('')
   const [briefingBusy, setBriefingBusy] = useState(false)
   const [claimFilter, setClaimFilter] = useState('all')
+  const [askMode, setAskMode] = useState('auto')
+  const [scopedIds, setScopedIds] = useState(null)
+  const [scopeOpen, setScopeOpen] = useState(false)
+  const [scopeFilter, setScopeFilter] = useState('')
   const endRef = useRef(null)
   const cancelPollRef = useRef(null)
   const activeJobRef = useRef('')
 
   const enabledSources = sources.filter(s => s.enabled)
+  const enabledIdSet = new Set(enabledSources.map(s => s.id))
+  const effectiveScopedIds = Array.isArray(scopedIds)
+    ? scopedIds.filter(id => enabledIdSet.has(id))
+    : null
+  const activeScopeCount = effectiveScopedIds ? effectiveScopedIds.length : enabledSources.length
+  const filteredScopeSources = scopeFilter.trim()
+    ? enabledSources.filter(s => String(s.title || '').toLowerCase().includes(scopeFilter.trim().toLowerCase()))
+    : enabledSources
 
   useEffect(() => {
     return () => cancelPollRef.current?.()
@@ -70,16 +91,50 @@ export function ChatPanel({
     }
   }, [messages.length, partialText, centerTab])
 
-  async function sendQuestion(promptText) {
+  useEffect(() => {
+    setScopedIds(null)
+    setScopeOpen(false)
+    setScopeFilter('')
+  }, [notebook?.id])
+
+  useEffect(() => {
+    if (!chatDraft) return
+    if (chatDraft.mode) setAskMode(chatDraft.mode)
+    if (Array.isArray(chatDraft.sourceIds)) {
+      setScopedIds(chatDraft.sourceIds.length ? chatDraft.sourceIds : null)
+    }
+    if (typeof chatDraft.text === 'string' && chatDraft.text.trim()) {
+      if (chatDraft.autoSend) {
+        sendQuestion(chatDraft.text, {
+          mode: chatDraft.mode,
+          sourceIds: chatDraft.sourceIds
+        })
+      } else {
+        setInput(chatDraft.text)
+      }
+    }
+    onClearChatDraft?.()
+  }, [chatDraft])
+
+  async function sendQuestion(promptText, overrides = {}) {
     const q = String(promptText ?? input).trim()
     if (!q || !notebook?.id || asking) return
-    if (enabledSources.length === 0) {
-      onError?.('Enable at least one source before asking a question.')
+    const targetIds = overrides.sourceIds !== undefined ? overrides.sourceIds : effectiveScopedIds
+    const targetMode = overrides.mode || askMode
+    if (enabledSources.length === 0 || (Array.isArray(targetIds) && targetIds.length === 0)) {
+      onError?.('Enable or select at least one source before asking a question.')
       return
     }
     setInput('')
+    setScopeOpen(false)
     setAsking(true)
-    setStage('Searching active sources with hybrid retrieval...')
+    setStage(
+      targetMode === 'exact'
+        ? 'Scanning active sources for exact matches...'
+        : targetMode === 'deep_find'
+          ? 'Running multi-pass deep lookup across sources...'
+          : 'Searching active sources with hybrid retrieval...'
+    )
     setPartialText('')
     onChangeCenterTab('chat')
     try {
@@ -90,7 +145,9 @@ export function ChatPanel({
           history: messages.slice(-8).map(m => ({ role: m.role, content: m.content })),
           persona: notebook.persona || 'default',
           length: notebook.length || 'standard',
-          strict: Boolean(notebook.strict)
+          strict: Boolean(notebook.strict),
+          mode: targetMode,
+          ...(Array.isArray(targetIds) && targetIds.length > 0 ? { source_ids: targetIds } : {})
         }
       })
       activeJobRef.current = job
@@ -304,7 +361,7 @@ export function ChatPanel({
               </div>
             ) : null}
 
-            {messages.map(msg => {
+            {messages.map((msg, msgIdx) => {
               if (msg.role === 'user') {
                 return (
                   <div key={msg.id} className="sb-msg sb-msg-user">
@@ -315,6 +372,8 @@ export function ChatPanel({
               const citeIndex = new Map()
               ;(msg.citations || []).forEach((cid, i) => citeIndex.set(cid, i + 1))
               const gr = msg.grounding || {}
+              const ret = msg.retrieval || null
+              const prevUser = msgIdx > 0 && messages[msgIdx - 1]?.role === 'user' ? messages[msgIdx - 1].content : ''
               const sup = gr.claims_supported ?? (msg.claims || []).filter(c => c.verdict === 'supported').length
               const unsup = gr.claims_unsupported ?? (msg.claims || []).filter(c => c.verdict === 'unsupported').length
 
@@ -341,6 +400,16 @@ export function ChatPanel({
                           <span className="sb-num">{unsup}</span> uncited
                         </span>
                       ) : null}
+                      {ret ? (
+                        <span
+                          className="sb-kind-tag"
+                          style={{ textTransform: 'none' }}
+                          title={`Retrieval mode: ${ret.mode || 'auto'}`}
+                        >
+                          {ret.sources_matched}/{ret.sources_scanned} docs · {ret.chunks_used} ch
+                          {ret.exact_hits > 0 ? ` · ${ret.exact_hits} exact` : ''}
+                        </span>
+                      ) : null}
                       {gr.model ? (
                         <span className="sb-kind-tag" style={{ textTransform: 'none' }} title={`Answered by ${gr.provider ? `${gr.provider} / ` : ''}${gr.model}`}>
                           {gr.model}
@@ -351,7 +420,17 @@ export function ChatPanel({
                         </span>
                       ) : null}
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+                      {prevUser && !asking && ret?.mode !== 'deep_find' ? (
+                        <button
+                          type="button"
+                          className="sb-btn sb-btn-ghost"
+                          title="Re-run with exhaustive multi-pass search across all active sources"
+                          onClick={() => sendQuestion(prevUser, { mode: 'deep_find' })}
+                        >
+                          <Icon name="Search" size={12} /> Deepen scan
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         className="sb-btn sb-btn-ghost"
@@ -403,6 +482,61 @@ export function ChatPanel({
           </div>
 
           <div className="sb-composer-wrap">
+            {scopeOpen ? (
+              <div className="sb-scope-popover">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: 11.5, fontWeight: 650 }}>
+                    Scope query ({activeScopeCount}/{enabledSources.length} active)
+                  </span>
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <button
+                      type="button"
+                      className="sb-btn sb-btn-ghost"
+                      style={{ height: 22, padding: '0 6px', fontSize: 11 }}
+                      onClick={() => setScopedIds(null)}
+                    >
+                      All active
+                    </button>
+                    <button
+                      type="button"
+                      className="sb-btn sb-btn-ghost sb-btn-icon"
+                      style={{ width: 22, height: 22 }}
+                      onClick={() => setScopeOpen(false)}
+                    >
+                      <Icon name="X" size={11} />
+                    </button>
+                  </div>
+                </div>
+                <input
+                  className="sb-input"
+                  style={{ height: 28, fontSize: 12 }}
+                  value={scopeFilter}
+                  onChange={e => setScopeFilter(e.target.value)}
+                  placeholder="Filter enabled sources..."
+                />
+                <div className="sb-scope-list sb-scroll">
+                  {filteredScopeSources.map(s => {
+                    const checked = effectiveScopedIds ? effectiveScopedIds.includes(s.id) : true
+                    return (
+                      <label key={s.id} className="sb-scope-item">
+                        <input
+                          type="checkbox"
+                          className="sb-checkbox"
+                          checked={checked}
+                          onChange={() => {
+                            const base = effectiveScopedIds ? [...effectiveScopedIds] : enabledSources.map(x => x.id)
+                            const next = checked ? base.filter(id => id !== s.id) : [...base, s.id]
+                            setScopedIds(next.length === enabledSources.length ? null : next)
+                          }}
+                        />
+                        <span className="sb-src-title" style={{ flex: 1 }}>{s.title}</span>
+                        <span className="sb-kind-tag">{s.kind}</span>
+                      </label>
+                    )
+                  })}
+                </div>
+              </div>
+            ) : null}
             <div className="sb-composer">
               <textarea
                 className="sb-textarea"
@@ -411,7 +545,11 @@ export function ChatPanel({
                 onChange={e => setInput(e.target.value)}
                 placeholder={
                   enabledSources.length > 0
-                    ? 'Ask a question across your active sources...'
+                    ? (askMode === 'exact'
+                        ? 'Look for an exact phrase, symbol, metric, or regex across active sources...'
+                        : askMode === 'deep_find'
+                          ? 'Search exhaustively across all active documents for specific facts...'
+                          : 'Ask a question or look for specific things across your active sources...')
                     : 'Add or check a source in the left rail to ask questions...'
                 }
                 disabled={asking || enabledSources.length === 0}
@@ -427,10 +565,32 @@ export function ChatPanel({
               />
               <div className="sb-composer-bar">
                 <div className="sb-composer-controls">
-                  <span className="sb-composer-count" title={`${enabledSources.length} of ${sources.length} active sources`}>
-                    <span className="sb-num">{enabledSources.length}</span>/{sources.length}
-                    <span className="sb-composer-active-word"> active</span>
-                  </span>
+                  <button
+                    type="button"
+                    className="sb-btn sb-btn-ghost"
+                    data-active={Boolean(effectiveScopedIds)}
+                    style={{ height: 24, padding: '0 7px', fontSize: 11.5 }}
+                    onClick={() => setScopeOpen(v => !v)}
+                    title="Choose specific sources to search or query"
+                  >
+                    <Icon name="Filter" size={11} />
+                    <span className="sb-num">
+                      {effectiveScopedIds ? `${activeScopeCount}/${enabledSources.length}` : `${enabledSources.length}/${sources.length}`}
+                    </span>
+                    <span className="sb-composer-active-word">{effectiveScopedIds ? 'scoped' : 'active'}</span>
+                  </button>
+                  <label className="sb-composer-field">
+                    <span className="sb-composer-lbl">Lookup</span>
+                    <select
+                      className="sb-select sb-composer-select"
+                      aria-label="Retrieval mode"
+                      title="Choose retrieval strategy (Auto, Deep Find across all docs, or Exact Match)"
+                      value={askMode}
+                      onChange={e => setAskMode(e.target.value)}
+                    >
+                      {ASK_MODES.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
+                    </select>
+                  </label>
                   {notebook ? (
                     <>
                       <label className="sb-composer-field">
@@ -460,14 +620,27 @@ export function ChatPanel({
                     </>
                   ) : null}
                 </div>
-                <button
-                  type="button"
-                  className="sb-btn sb-btn-primary sb-composer-ask"
-                  disabled={asking || !input.trim() || enabledSources.length === 0}
-                  onClick={() => sendQuestion()}
-                >
-                  <Icon name="ArrowUp" size={13} /> Ask
-                </button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                  {onOpenSearch ? (
+                    <button
+                      type="button"
+                      className="sb-btn"
+                      style={{ height: 28 }}
+                      title="Find exact passages across sources (Ctrl+K)"
+                      onClick={() => onOpenSearch(input.trim())}
+                    >
+                      <Icon name="Search" size={12} /> Find
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="sb-btn sb-btn-primary sb-composer-ask"
+                    disabled={asking || !input.trim() || activeScopeCount === 0}
+                    onClick={() => sendQuestion()}
+                  >
+                    <Icon name="ArrowUp" size={13} /> Ask
+                  </button>
+                </div>
               </div>
             </div>
           </div>

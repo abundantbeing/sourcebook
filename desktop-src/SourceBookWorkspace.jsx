@@ -52,9 +52,12 @@ export function SourceBookWorkspace({ ctx, externalState }) {
   const [createOpen, setCreateOpen] = useState(false)
   const [newTitle, setNewTitle] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
-  const [searchScope, setSearchScope] = useState('all') // 'all' | 'current'
+  const [searchScope, setSearchScope] = useState('all')
+  const [searchMode, setSearchMode] = useState('hybrid')
   const [searchQuery, setSearchQuery] = useState('')
   const [searchHits, setSearchHits] = useState([])
+  const [searchError, setSearchError] = useState('')
+  const [chatDraft, setChatDraft] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [studioExpanded, setStudioExpanded] = useState(false)
@@ -308,20 +311,64 @@ export function SourceBookWorkspace({ ctx, externalState }) {
     }
   }
 
-  async function runCrossSearch(q, scopeOverride) {
+  async function runCrossSearch(q, scopeOverride, modeOverride) {
     const scope = scopeOverride || searchScope
+    const mode = modeOverride || searchMode
     setSearchQuery(q)
+    setSearchError('')
     if (!q.trim()) {
       setSearchHits([])
       return
     }
     try {
-      const qs = new URLSearchParams({ q: q.trim() })
+      const qs = new URLSearchParams({
+        q: q.trim(),
+        mode,
+        limit: '40'
+      })
+      if (mode === 'regex') qs.set('regex', 'true')
       if (scope === 'current' && nbId) qs.set('nb', nbId)
       const hits = await api(`/search?${qs.toString()}`)
       setSearchHits(Array.isArray(hits) ? hits : [])
-    } catch {
+    } catch (err) {
       setSearchHits([])
+      setSearchError(err.message || 'Search failed.')
+    }
+  }
+
+  function openSearchModal(prefill = '') {
+    const seed = String(prefill || '')
+    setSearchQuery(seed)
+    setSearchError('')
+    setSearchOpen(true)
+    if (nbId && seed.trim()) {
+      setSearchScope('current')
+      runCrossSearch(seed, 'current', searchMode)
+    } else if (seed.trim()) {
+      runCrossSearch(seed, searchScope, searchMode)
+    } else {
+      setSearchHits([])
+    }
+  }
+
+  function handleAskFromStudio({ text, mode = 'deep_find', sourceIds = null, autoSend = false }) {
+    setStudioExpanded(false)
+    setCenterTab('chat')
+    if (isCompact) setCompactPane('workspace')
+    setChatDraft({ text, mode, sourceIds, autoSend, ts: Date.now() })
+  }
+
+  async function handleSaveStudioNote({ title = '', markdown = '', citations = [] }) {
+    if (!nbId || !String(markdown || '').trim()) return
+    try {
+      await api(`/notebooks/${encodeURIComponent(nbId)}/notes`, {
+        method: 'POST',
+        body: { title: title || 'Mind Map Branch', markdown, from_chat: true, citations }
+      })
+      sdk.host?.notify?.({ kind: 'success', title: 'SourceBook', message: 'Saved branch to Notes.' })
+      await loadNotebookData(nbId)
+    } catch (err) {
+      setError(err.message || 'Could not save note.')
     }
   }
 
@@ -792,11 +839,7 @@ export function SourceBookWorkspace({ ctx, externalState }) {
           <button
             type="button"
             className="sb-btn sb-top-search-btn"
-            onClick={() => {
-              setSearchQuery('')
-              setSearchHits([])
-              setSearchOpen(true)
-            }}
+            onClick={() => openSearchModal('')}
             title="Search across all notebooks (Ctrl+K)"
           >
             <Icon name="Search" size={12} /> <span className="sb-top-label">Search</span>
@@ -924,6 +967,9 @@ export function SourceBookWorkspace({ ctx, externalState }) {
             contradictions={contradictions}
             coverage={coverage}
             centerTab={centerTab}
+            chatDraft={chatDraft}
+            onClearChatDraft={() => setChatDraft(null)}
+            onOpenSearch={prefill => openSearchModal(prefill)}
             onChangeCenterTab={setCenterTab}
             onPatchNotebook={patchNotebook}
             onOpenChunk={cid => setInspectorTarget({ sourceId: String(cid).split(':')[0], chunkId: cid })}
@@ -945,6 +991,8 @@ export function SourceBookWorkspace({ ctx, externalState }) {
             onToggleExpand={isCompact ? undefined : () => setStudioExpanded(v => !v)}
             onSelectArtifact={handleSelectArtifact}
             onOpenChunk={cid => setInspectorTarget({ sourceId: String(cid).split(':')[0], chunkId: cid })}
+            onAskChat={handleAskFromStudio}
+            onSaveNote={handleSaveStudioNote}
             onRefresh={() => loadNotebookData(nbId)}
             onError={setError}
           />
@@ -991,10 +1039,10 @@ export function SourceBookWorkspace({ ctx, externalState }) {
 
       {searchOpen ? (
         <div className="sb-modal-backdrop" onClick={() => setSearchOpen(false)}>
-          <div className="sb-modal" style={{ width: 'min(620px, 94vw)' }} onClick={e => e.stopPropagation()}>
+          <div className="sb-modal" style={{ width: 'min(680px, 95vw)' }} onClick={e => e.stopPropagation()}>
             <div className="sb-modal-head" style={{ flexWrap: 'wrap', gap: 8 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
-                <span>Cross-Notebook Search</span>
+                <span>Passage &amp; Corpus Search</span>
                 <div className="sb-seg">
                   <button
                     type="button"
@@ -1002,7 +1050,7 @@ export function SourceBookWorkspace({ ctx, externalState }) {
                     data-active={searchScope === 'all'}
                     onClick={() => {
                       setSearchScope('all')
-                      runCrossSearch(searchQuery, 'all')
+                      runCrossSearch(searchQuery, 'all', searchMode)
                     }}
                   >
                     All ({notebooks.length})
@@ -1014,11 +1062,31 @@ export function SourceBookWorkspace({ ctx, externalState }) {
                     disabled={!nbId}
                     onClick={() => {
                       setSearchScope('current')
-                      runCrossSearch(searchQuery, 'current')
+                      runCrossSearch(searchQuery, 'current', searchMode)
                     }}
                   >
                     Current
                   </button>
+                </div>
+                <div className="sb-seg">
+                  {[
+                    { id: 'hybrid', label: 'Hybrid' },
+                    { id: 'exact', label: 'Exact' },
+                    { id: 'regex', label: 'Regex' }
+                  ].map(m => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      className="sb-seg-btn"
+                      data-active={searchMode === m.id}
+                      onClick={() => {
+                        setSearchMode(m.id)
+                        runCrossSearch(searchQuery, searchScope, m.id)
+                      }}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
                 </div>
               </div>
               <button type="button" className="sb-btn sb-btn-ghost sb-btn-icon" onClick={() => setSearchOpen(false)}>
@@ -1026,18 +1094,59 @@ export function SourceBookWorkspace({ ctx, externalState }) {
               </button>
             </div>
             <div className="sb-modal-body sb-scroll" style={{ maxHeight: '68vh' }}>
-              <input
-                className="sb-input"
-                value={searchQuery}
-                onChange={e => runCrossSearch(e.target.value)}
-                placeholder={
-                  searchScope === 'all'
-                    ? 'Hybrid semantic + BM25 search across every notebook...'
-                    : 'Search passages inside this notebook...'
-                }
-                autoFocus
-              />
-              {searchHits.length === 0 && searchQuery.trim() ? (
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <input
+                  className="sb-input"
+                  value={searchQuery}
+                  onChange={e => runCrossSearch(e.target.value, searchScope, searchMode)}
+                  placeholder={
+                    searchMode === 'regex'
+                      ? 'Regular expression across passages (e.g. p99.*\\d+ms)...'
+                      : searchMode === 'exact'
+                        ? 'Exact literal phrase, symbol, or term...'
+                        : searchScope === 'all'
+                          ? 'Hybrid semantic + BM25 search across every notebook...'
+                          : 'Search passages inside this notebook...'
+                  }
+                  autoFocus
+                />
+                {nbId && searchQuery.trim() ? (
+                  <button
+                    type="button"
+                    className="sb-btn sb-btn-primary"
+                    style={{ flexShrink: 0 }}
+                    onClick={() => {
+                      const scoped = Array.from(
+                        new Set(
+                          searchHits
+                            .filter(h => h.notebook_id === nbId)
+                            .map(h => h.source_id)
+                        )
+                      )
+                      setSearchOpen(false)
+                      handleAskFromStudio({
+                        text: searchQuery.trim(),
+                        mode: 'deep_find',
+                        sourceIds: scoped.length ? scoped : null,
+                        autoSend: true
+                      })
+                    }}
+                    title="Ask SourceBook Chat to synthesize an answer from matching sources"
+                  >
+                    <Icon name="MessageSquare" size={12} /> Ask Chat
+                  </button>
+                ) : null}
+              </div>
+              {searchError ? (
+                <div style={{ fontSize: 12, color: 'var(--sb-bad)' }}>{searchError}</div>
+              ) : null}
+              {searchHits.length > 0 ? (
+                <div style={{ fontSize: 11.5, color: 'var(--ui-text-tertiary)' }}>
+                  {searchHits.length} matching passage{searchHits.length === 1 ? '' : 's'} across{' '}
+                  {new Set(searchHits.map(h => `${h.notebook_id}:${h.source_id}`)).size} source(s)
+                </div>
+              ) : null}
+              {searchHits.length === 0 && searchQuery.trim() && !searchError ? (
                 <div className="sb-empty">No matching passages found.</div>
               ) : null}
               {searchHits.map(hit => (
@@ -1056,6 +1165,7 @@ export function SourceBookWorkspace({ ctx, externalState }) {
                       <strong className="sb-src-title">{hit.notebook_title} / {hit.source_title}</strong>
                       {hit.source_kind ? <span className="sb-kind-tag">{hit.source_kind}</span> : null}
                       {hit.page > 1 ? <span className="sb-kind-tag">p.{hit.page}</span> : null}
+                      {hit.match_count > 1 ? <span className="sb-kind-tag">{hit.match_count}x</span> : null}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }} onClick={e => e.stopPropagation()}>
                       <span className="sb-mono" style={{ color: 'var(--ui-accent)', fontSize: 10.5 }}>{hit.chunk_id}</span>

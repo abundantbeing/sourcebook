@@ -715,6 +715,32 @@ def test_cross_notebook_search_and_hermes_memory_bridge(isolated_data_dir: Path,
     assert "WAL.md" in saved_txt
     assert "[[c:" not in saved_txt
 
+    import types
+
+    store_dispatched: list[tuple[str, dict[str, Any], Any]] = []
+    fake_store_obj = object()
+    fake_mem_mod = types.ModuleType("tools.memory_tool")
+    fake_mem_mod.load_on_disk_store = lambda: fake_store_obj
+    monkeypatch.setitem(sys.modules, "tools.memory_tool", fake_mem_mod)
+
+    fake_reg = types.SimpleNamespace(
+        dispatch=lambda name, args, **kw: (
+            store_dispatched.append((name, args, kw.get("store")))
+            or json.dumps({"success": True, "message": "Saved via on-disk store"})
+        )
+    )
+    fake_reg_mod = types.ModuleType("tools.registry")
+    fake_reg_mod.registry = fake_reg
+    monkeypatch.setitem(sys.modules, "tools.registry", fake_reg_mod)
+    monkeypatch.setattr(
+        sourcebook.runtime,
+        "dispatch_tool",
+        lambda name, args, ctx=None: json.dumps({"success": False, "error": "Memory is not available. It may be disabled in config or this environment."}),
+    )
+    hydrated_res = sourcebook.save_to_memory(nb1["id"], "Hydrated store path persists safely.")
+    assert hydrated_res["saved"] is True
+    assert store_dispatched and store_dispatched[0][2] is fake_store_obj
+
 
 def test_ssrf_redirect_and_fail_closed_url_guard(isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     import http.server
@@ -774,6 +800,45 @@ def test_ssrf_redirect_and_fail_closed_url_guard(isolated_data_dir: Path, monkey
         with pytest.raises(ValueError, match="blocked by SSRF policy"):
             sourcebook.ingest.extract_url(f"http://127.0.0.1:{port}/start")
         assert sourcebook.runtime.fetch_image_bytes(f"http://127.0.0.1:{port}/start") is None
+
+        class _FakeStreamResp:
+            def __init__(self, target_url: str, redirect_to: str = "", body: bytes = b"") -> None:
+                self.url = target_url
+                self.is_redirect = bool(redirect_to)
+                self.headers = {"location": redirect_to} if redirect_to else {"content-type": "text/plain"}
+                self._body = body
+
+            def __enter__(self) -> "_FakeStreamResp":
+                return self
+
+            def __exit__(self, *args: Any) -> None:
+                return None
+
+            def raise_for_status(self) -> None:
+                return None
+
+            def iter_bytes(self) -> Any:
+                yield self._body[:4]
+                yield self._body[4:]
+
+        class _FakeClient:
+            def __enter__(self) -> "_FakeClient":
+                return self
+
+            def __exit__(self, *args: Any) -> None:
+                return None
+
+            def stream(self, method: str, target_url: str, headers: Any = None) -> _FakeStreamResp:
+                if "/start" in target_url:
+                    return _FakeStreamResp(target_url, redirect_to=f"http://127.0.0.1:{port}/private")
+                return _FakeStreamResp(target_url, body=b"0123456789ABCDEF")
+
+        fake_safety.create_ssrf_safe_client = lambda **kw: _FakeClient()
+        with pytest.raises(ValueError, match="Redirect target blocked by SSRF policy"):
+            sourcebook.runtime.safe_http_get(f"http://127.0.0.1:{port}/start")
+        fake_safety.is_safe_url = lambda u: "ok" in str(u)
+        bounded_raw, _, _ = sourcebook.runtime.safe_http_get("https://example.org/ok", max_bytes=6)
+        assert bounded_raw == b"012345"
     finally:
         srv.shutdown()
         srv.server_close()

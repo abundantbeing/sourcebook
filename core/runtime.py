@@ -767,10 +767,9 @@ def safe_http_get(
         req_headers.update(headers)
 
     try:
-        from tools.url_safety import create_ssrf_safe_client, redirect_target_from_response
+        from tools.url_safety import create_ssrf_safe_client
     except Exception:
         create_ssrf_safe_client = None
-        redirect_target_from_response = None
 
     if create_ssrf_safe_client is not None:
         with create_ssrf_safe_client(timeout=timeout, follow_redirects=False) as client:
@@ -779,10 +778,12 @@ def safe_http_get(
                     raise ValueError(f"URL is invalid or blocked by SSRF policy: {current!r}")
                 resp = client.get(current, headers=req_headers)
                 if getattr(resp, "is_redirect", False):
-                    nxt = redirect_target_from_response(resp) if redirect_target_from_response else None
-                    if not nxt:
-                        loc = (getattr(resp, "headers", {}) or {}).get("location")
-                        nxt = urljoin(current, str(loc)) if loc else ""
+                    loc = (getattr(resp, "headers", {}) or {}).get("location")
+                    if loc:
+                        nxt = urljoin(str(getattr(resp, "url", current)), str(loc))
+                    else:
+                        next_req = getattr(resp, "next_request", None)
+                        nxt = str(next_req.url) if next_req else ""
                     if not nxt or not is_safe_http_url(nxt):
                         raise ValueError(f"Redirect target blocked by SSRF policy: {nxt!r}")
                     current = nxt

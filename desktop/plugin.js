@@ -598,7 +598,7 @@ function downloadSvgAsPng(svgEl, filename, scale = 2) {
 }
 
 // desktop-src/SourceBookWorkspace.jsx
-import { useCallback, useEffect as useEffect11, useMemo as useMemo4, useRef as useRef10, useState as useState13 } from "react";
+import { useCallback as useCallback2, useEffect as useEffect13, useMemo as useMemo4, useRef as useRef10, useState as useState14 } from "react";
 
 // desktop-src/styles.js
 import { jsx as jsx2 } from "react/jsx-runtime";
@@ -1339,6 +1339,7 @@ var CSS = `
 
 /* Composer */
 .sb-composer-wrap {
+  position: relative;
   flex: 0 0 auto;
   padding: 10px 20px 14px;
   border-top: 1px solid var(--ui-stroke-tertiary);
@@ -3424,6 +3425,170 @@ var CSS = `
   }
 }
 
+.sb-src-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 6px;
+}
+.sb-src-filter-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid var(--ui-stroke-secondary);
+  background: var(--sb-surface);
+}
+.sb-src-filter-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+}
+
+.sb-scope-popover {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: calc(100% - 4px);
+  max-width: 460px;
+  margin-inline: auto;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--ui-stroke-secondary);
+  background: var(--sb-surface);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+}
+.sb-scope-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 180px;
+}
+.sb-scope-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.sb-scope-item:hover {
+  background: var(--sb-hover);
+}
+
+.sb-studio-tile-wrap {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+}
+.sb-studio-tile-wrap .sb-studio-tile {
+  flex: 1;
+  min-width: 0;
+  padding-right: 28px;
+}
+.sb-studio-tile-cfg {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ui-text-tertiary);
+  cursor: pointer;
+  z-index: 2;
+  transition: background-color 140ms var(--sb-ease), color 140ms var(--sb-ease), border-color 140ms var(--sb-ease);
+}
+.sb-studio-tile-cfg:hover:not(:disabled) {
+  background: var(--sb-hover);
+  border-color: var(--ui-stroke-secondary);
+  color: var(--ui-text-primary);
+}
+.sb-studio-tile-cfg:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.sb-mm-stage {
+  height: clamp(300px, 48vh, 540px);
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+}
+.sb-mm-stage[data-expanded="true"] {
+  height: clamp(420px, 64vh, 760px);
+}
+.sb-mm-viewport {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+.sb-mm-hud {
+  position: absolute;
+  left: 10px;
+  bottom: 8px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--sb-surface) 88%, transparent);
+  border: 1px solid var(--ui-stroke-tertiary);
+  font-size: 10.5px;
+  color: var(--ui-text-tertiary);
+  pointer-events: none;
+}
+.sb-mm-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: 1px solid var(--ui-stroke-secondary);
+  background: var(--sb-surface);
+}
+.sb-mm-search-input {
+  width: 112px;
+  border: 0;
+  background: transparent;
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: 11.5px;
+  outline: none;
+}
+.sb-mm-inspector {
+  gap: 8px;
+}
+
+.sb-refine-bar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 12px;
+  border-top: 1px solid var(--ui-stroke-tertiary);
+  background: var(--sb-sidebar);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sb-root * {
     transition: none !important;
@@ -3683,6 +3848,7 @@ function SidebarSources({
   const [deepPct, setDeepPct] = useState(0);
   const [deepResult, setDeepResult] = useState(null);
   const [busyLabel, setBusyLabel] = useState("");
+  const [sourceFilter, setSourceFilter] = useState("");
   const fileRef = useRef2(null);
   const folderRef = useRef2(null);
   const cancelDeepRef = useRef2(null);
@@ -3695,6 +3861,27 @@ function SidebarSources({
   }
   const enabledCount = sources.filter((s) => s.enabled).length;
   const allEnabled = sources.length > 0 && enabledCount === sources.length;
+  const filterNeedle = sourceFilter.trim().toLowerCase();
+  const visibleSources = filterNeedle ? sources.filter(
+    (s) => String(s.title || "").toLowerCase().includes(filterNeedle) || String(s.kind || "").toLowerCase().includes(filterNeedle)
+  ) : sources;
+  async function enableOnlyMatching() {
+    if (!nbId || !sources.length || !visibleSources.length) return;
+    const matchSet = new Set(visibleSources.map((s) => s.id));
+    try {
+      await Promise.all(
+        sources.filter((s) => Boolean(s.enabled) !== matchSet.has(s.id)).map(
+          (s) => api(`/notebooks/${encodeURIComponent(nbId)}/sources/${encodeURIComponent(s.id)}`, {
+            method: "PATCH",
+            body: { enabled: matchSet.has(s.id) }
+          })
+        )
+      );
+      await onRefresh();
+    } catch (err) {
+      onError?.(err.message || "Could not update source selection.");
+    }
+  }
   async function toggleAll() {
     if (!nbId || !sources.length) return;
     const next = !allEnabled;
@@ -3750,7 +3937,7 @@ function SidebarSources({
       const dot = name.lastIndexOf(".");
       if (dot < 0) return false;
       return SUPPORTED_FOLDER_EXTS.has(name.slice(dot));
-    }).slice(0, 40);
+    }).slice(0, 200);
     if (!filtered.length) {
       onError?.("No supported documents (PDF, DOCX, Markdown, CSV, JSON, code, images, audio) found in that folder.");
       if (folderRef.current) folderRef.current.value = "";
@@ -3795,7 +3982,7 @@ function SidebarSources({
           try {
             const res = await api(`/notebooks/${encodeURIComponent(nbId)}/sources/sync-path`, {
               method: "POST",
-              body: { path: picked.folder.path, max_files: 40 }
+              body: { path: picked.folder.path, max_files: 200 }
             });
             const count = res?.added?.length || 0;
             sdk.host?.notify?.({
@@ -3863,7 +4050,7 @@ function SidebarSources({
     try {
       const res = await api(`/notebooks/${encodeURIComponent(nbId)}/sources/sync-path`, {
         method: "POST",
-        body: { path: folderPath.trim(), max_files: 40 }
+        body: { path: folderPath.trim(), max_files: 200 }
       });
       setModal(null);
       setFolderPath("");
@@ -4245,11 +4432,55 @@ function SidebarSources({
           ]
         }
       ),
+      sources.length > 0 ? /* @__PURE__ */ jsxs2("div", { className: "sb-src-filter-bar", children: [
+        /* @__PURE__ */ jsxs2("div", { className: "sb-src-filter-wrap", children: [
+          /* @__PURE__ */ jsx4(Icon, { name: "Search", size: 12, style: { color: "var(--ui-text-tertiary)", flexShrink: 0 } }),
+          /* @__PURE__ */ jsx4(
+            "input",
+            {
+              className: "sb-src-filter-input",
+              value: sourceFilter,
+              onChange: (e) => setSourceFilter(e.target.value),
+              placeholder: `Filter ${sources.length} sources...`,
+              "aria-label": "Filter sources"
+            }
+          ),
+          sourceFilter ? /* @__PURE__ */ jsx4(
+            "button",
+            {
+              type: "button",
+              className: "sb-btn sb-btn-ghost sb-btn-icon",
+              style: { width: 20, height: 20 },
+              onClick: () => setSourceFilter(""),
+              "aria-label": "Clear source filter",
+              children: /* @__PURE__ */ jsx4(Icon, { name: "X", size: 11 })
+            }
+          ) : null
+        ] }),
+        filterNeedle && visibleSources.length > 0 ? /* @__PURE__ */ jsxs2(
+          "button",
+          {
+            type: "button",
+            className: "sb-btn",
+            style: { height: 24, padding: "0 7px", fontSize: 11 },
+            onClick: enableOnlyMatching,
+            title: "Enable only matching sources for chat and Studio",
+            children: [
+              "Only ",
+              visibleSources.length
+            ]
+          }
+        ) : null
+      ] }) : null,
       /* @__PURE__ */ jsx4("div", { className: "sb-src-list sb-scroll", children: sources.length === 0 ? /* @__PURE__ */ jsxs2("div", { className: "sb-empty", children: [
         /* @__PURE__ */ jsx4(Icon, { name: "BookOpen", size: 22 }),
         /* @__PURE__ */ jsx4("div", { style: { fontWeight: 600, color: "var(--ui-text-secondary)" }, children: "No sources yet" }),
         /* @__PURE__ */ jsx4("div", { style: { fontSize: 11.5 }, children: "Add documents, YouTube videos, local folders, or discover web sources." })
-      ] }) : sources.map((src) => {
+      ] }) : visibleSources.length === 0 ? /* @__PURE__ */ jsxs2("div", { className: "sb-empty", children: [
+        /* @__PURE__ */ jsx4(Icon, { name: "Search", size: 20 }),
+        /* @__PURE__ */ jsx4("div", { style: { fontWeight: 600, color: "var(--ui-text-secondary)" }, children: "No matching sources" }),
+        /* @__PURE__ */ jsx4("button", { type: "button", className: "sb-btn", onClick: () => setSourceFilter(""), children: "Clear filter" })
+      ] }) : visibleSources.map((src) => {
         const cov = covBySource[src.id];
         const pct = cov && cov.total_chunks > 0 ? Math.round(cov.touched_chunks / cov.total_chunks * 100) : 0;
         const canRefresh = Boolean(src.origin_path) || typeof src.origin === "string" && /^https?:\/\//i.test(src.origin);
@@ -5327,6 +5558,11 @@ var LENGTHS = [
   { id: "standard", label: "Standard" },
   { id: "long", label: "Deep" }
 ];
+var ASK_MODES = [
+  { id: "auto", label: "Auto" },
+  { id: "deep_find", label: "Deep Find" },
+  { id: "exact", label: "Exact Match" }
+];
 function ChatPanel({
   ctx,
   notebook,
@@ -5336,6 +5572,9 @@ function ChatPanel({
   contradictions,
   coverage,
   centerTab,
+  chatDraft,
+  onClearChatDraft,
+  onOpenSearch,
   onChangeCenterTab,
   onPatchNotebook,
   onOpenChunk,
@@ -5350,10 +5589,18 @@ function ChatPanel({
   const [partialText, setPartialText] = useState3("");
   const [briefingBusy, setBriefingBusy] = useState3(false);
   const [claimFilter, setClaimFilter] = useState3("all");
+  const [askMode, setAskMode] = useState3("auto");
+  const [scopedIds, setScopedIds] = useState3(null);
+  const [scopeOpen, setScopeOpen] = useState3(false);
+  const [scopeFilter, setScopeFilter] = useState3("");
   const endRef = useRef4(null);
   const cancelPollRef = useRef4(null);
   const activeJobRef = useRef4("");
   const enabledSources = sources.filter((s) => s.enabled);
+  const enabledIdSet = new Set(enabledSources.map((s) => s.id));
+  const effectiveScopedIds = Array.isArray(scopedIds) ? scopedIds.filter((id) => enabledIdSet.has(id)) : null;
+  const activeScopeCount = effectiveScopedIds ? effectiveScopedIds.length : enabledSources.length;
+  const filteredScopeSources = scopeFilter.trim() ? enabledSources.filter((s) => String(s.title || "").toLowerCase().includes(scopeFilter.trim().toLowerCase())) : enabledSources;
   useEffect4(() => {
     return () => cancelPollRef.current?.();
   }, []);
@@ -5373,16 +5620,44 @@ function ChatPanel({
       endRef.current.scrollIntoView({ block: "end" });
     }
   }, [messages.length, partialText, centerTab]);
-  async function sendQuestion(promptText) {
+  useEffect4(() => {
+    setScopedIds(null);
+    setScopeOpen(false);
+    setScopeFilter("");
+  }, [notebook?.id]);
+  useEffect4(() => {
+    if (!chatDraft) return;
+    if (chatDraft.mode) setAskMode(chatDraft.mode);
+    if (Array.isArray(chatDraft.sourceIds)) {
+      setScopedIds(chatDraft.sourceIds.length ? chatDraft.sourceIds : null);
+    }
+    if (typeof chatDraft.text === "string" && chatDraft.text.trim()) {
+      if (chatDraft.autoSend) {
+        sendQuestion(chatDraft.text, {
+          mode: chatDraft.mode,
+          sourceIds: chatDraft.sourceIds
+        });
+      } else {
+        setInput(chatDraft.text);
+      }
+    }
+    onClearChatDraft?.();
+  }, [chatDraft]);
+  async function sendQuestion(promptText, overrides = {}) {
     const q = String(promptText ?? input).trim();
     if (!q || !notebook?.id || asking) return;
-    if (enabledSources.length === 0) {
-      onError?.("Enable at least one source before asking a question.");
+    const targetIds = overrides.sourceIds !== void 0 ? overrides.sourceIds : effectiveScopedIds;
+    const targetMode = overrides.mode || askMode;
+    if (enabledSources.length === 0 || Array.isArray(targetIds) && targetIds.length === 0) {
+      onError?.("Enable or select at least one source before asking a question.");
       return;
     }
     setInput("");
+    setScopeOpen(false);
     setAsking(true);
-    setStage("Searching active sources with hybrid retrieval...");
+    setStage(
+      targetMode === "exact" ? "Scanning active sources for exact matches..." : targetMode === "deep_find" ? "Running multi-pass deep lookup across sources..." : "Searching active sources with hybrid retrieval..."
+    );
     setPartialText("");
     onChangeCenterTab("chat");
     try {
@@ -5393,7 +5668,9 @@ function ChatPanel({
           history: messages.slice(-8).map((m) => ({ role: m.role, content: m.content })),
           persona: notebook.persona || "default",
           length: notebook.length || "standard",
-          strict: Boolean(notebook.strict)
+          strict: Boolean(notebook.strict),
+          mode: targetMode,
+          ...Array.isArray(targetIds) && targetIds.length > 0 ? { source_ids: targetIds } : {}
         }
       });
       activeJobRef.current = job;
@@ -5590,13 +5867,15 @@ function ChatPanel({
           /* @__PURE__ */ jsx7("div", { style: { fontWeight: 650, fontSize: 14, color: "var(--ui-text-primary)" }, children: "Add sources to begin" }),
           /* @__PURE__ */ jsx7("div", { style: { maxWidth: 400, fontSize: 12.5 }, children: "Upload PDFs, DOCX, Markdown, CSVs, audio, YouTube links, or sync a local folder in the left rail. Every reply links inline citations back to the exact passage." })
         ] }) : null,
-        messages.map((msg) => {
+        messages.map((msg, msgIdx) => {
           if (msg.role === "user") {
             return /* @__PURE__ */ jsx7("div", { className: "sb-msg sb-msg-user", children: msg.content }, msg.id);
           }
           const citeIndex = /* @__PURE__ */ new Map();
           (msg.citations || []).forEach((cid, i) => citeIndex.set(cid, i + 1));
           const gr = msg.grounding || {};
+          const ret = msg.retrieval || null;
+          const prevUser = msgIdx > 0 && messages[msgIdx - 1]?.role === "user" ? messages[msgIdx - 1].content : "";
           const sup = gr.claims_supported ?? (msg.claims || []).filter((c) => c.verdict === "supported").length;
           const unsup = gr.claims_unsupported ?? (msg.claims || []).filter((c) => c.verdict === "unsupported").length;
           return /* @__PURE__ */ jsxs5("article", { className: "sb-msg sb-msg-assistant", children: [
@@ -5625,9 +5904,39 @@ function ChatPanel({
                   /* @__PURE__ */ jsx7("span", { className: "sb-num", children: unsup }),
                   " uncited"
                 ] }) : null,
+                ret ? /* @__PURE__ */ jsxs5(
+                  "span",
+                  {
+                    className: "sb-kind-tag",
+                    style: { textTransform: "none" },
+                    title: `Retrieval mode: ${ret.mode || "auto"}`,
+                    children: [
+                      ret.sources_matched,
+                      "/",
+                      ret.sources_scanned,
+                      " docs \xB7 ",
+                      ret.chunks_used,
+                      " ch",
+                      ret.exact_hits > 0 ? ` \xB7 ${ret.exact_hits} exact` : ""
+                    ]
+                  }
+                ) : null,
                 gr.model ? /* @__PURE__ */ jsx7("span", { className: "sb-kind-tag", style: { textTransform: "none" }, title: `Answered by ${gr.provider ? `${gr.provider} / ` : ""}${gr.model}`, children: gr.model }) : gr.mode === "extractive" ? /* @__PURE__ */ jsx7("span", { className: "sb-kind-tag", title: "Generated locally from indexed chunks without an external model call", children: "Local extractive" }) : null
               ] }),
-              /* @__PURE__ */ jsxs5("div", { style: { display: "flex", alignItems: "center", gap: 4 }, children: [
+              /* @__PURE__ */ jsxs5("div", { style: { display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }, children: [
+                prevUser && !asking && ret?.mode !== "deep_find" ? /* @__PURE__ */ jsxs5(
+                  "button",
+                  {
+                    type: "button",
+                    className: "sb-btn sb-btn-ghost",
+                    title: "Re-run with exhaustive multi-pass search across all active sources",
+                    onClick: () => sendQuestion(prevUser, { mode: "deep_find" }),
+                    children: [
+                      /* @__PURE__ */ jsx7(Icon, { name: "Search", size: 12 }),
+                      " Deepen scan"
+                    ]
+                  }
+                ) : null,
                 /* @__PURE__ */ jsxs5(
                   "button",
                   {
@@ -5683,79 +5992,184 @@ function ChatPanel({
         ] }) : null,
         /* @__PURE__ */ jsx7("div", { ref: endRef })
       ] }) }),
-      /* @__PURE__ */ jsx7("div", { className: "sb-composer-wrap", children: /* @__PURE__ */ jsxs5("div", { className: "sb-composer", children: [
-        /* @__PURE__ */ jsx7(
-          "textarea",
-          {
-            className: "sb-textarea",
-            rows: 2,
-            value: input,
-            onChange: (e) => setInput(e.target.value),
-            placeholder: enabledSources.length > 0 ? "Ask a question across your active sources..." : "Add or check a source in the left rail to ask questions...",
-            disabled: asking || enabledSources.length === 0,
-            onKeyDown: (e) => {
-              const isSubmit = typeof sdk.isSubmitEnter === "function" ? sdk.isSubmitEnter(e) : e.key === "Enter" && !e.shiftKey && !e.nativeEvent?.isComposing;
-              if (isSubmit) {
-                e.preventDefault();
-                sendQuestion();
+      /* @__PURE__ */ jsxs5("div", { className: "sb-composer-wrap", children: [
+        scopeOpen ? /* @__PURE__ */ jsxs5("div", { className: "sb-scope-popover", children: [
+          /* @__PURE__ */ jsxs5("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }, children: [
+            /* @__PURE__ */ jsxs5("span", { style: { fontSize: 11.5, fontWeight: 650 }, children: [
+              "Scope query (",
+              activeScopeCount,
+              "/",
+              enabledSources.length,
+              " active)"
+            ] }),
+            /* @__PURE__ */ jsxs5("div", { style: { display: "flex", gap: 4 }, children: [
+              /* @__PURE__ */ jsx7(
+                "button",
+                {
+                  type: "button",
+                  className: "sb-btn sb-btn-ghost",
+                  style: { height: 22, padding: "0 6px", fontSize: 11 },
+                  onClick: () => setScopedIds(null),
+                  children: "All active"
+                }
+              ),
+              /* @__PURE__ */ jsx7(
+                "button",
+                {
+                  type: "button",
+                  className: "sb-btn sb-btn-ghost sb-btn-icon",
+                  style: { width: 22, height: 22 },
+                  onClick: () => setScopeOpen(false),
+                  children: /* @__PURE__ */ jsx7(Icon, { name: "X", size: 11 })
+                }
+              )
+            ] })
+          ] }),
+          /* @__PURE__ */ jsx7(
+            "input",
+            {
+              className: "sb-input",
+              style: { height: 28, fontSize: 12 },
+              value: scopeFilter,
+              onChange: (e) => setScopeFilter(e.target.value),
+              placeholder: "Filter enabled sources..."
+            }
+          ),
+          /* @__PURE__ */ jsx7("div", { className: "sb-scope-list sb-scroll", children: filteredScopeSources.map((s) => {
+            const checked = effectiveScopedIds ? effectiveScopedIds.includes(s.id) : true;
+            return /* @__PURE__ */ jsxs5("label", { className: "sb-scope-item", children: [
+              /* @__PURE__ */ jsx7(
+                "input",
+                {
+                  type: "checkbox",
+                  className: "sb-checkbox",
+                  checked,
+                  onChange: () => {
+                    const base = effectiveScopedIds ? [...effectiveScopedIds] : enabledSources.map((x) => x.id);
+                    const next = checked ? base.filter((id) => id !== s.id) : [...base, s.id];
+                    setScopedIds(next.length === enabledSources.length ? null : next);
+                  }
+                }
+              ),
+              /* @__PURE__ */ jsx7("span", { className: "sb-src-title", style: { flex: 1 }, children: s.title }),
+              /* @__PURE__ */ jsx7("span", { className: "sb-kind-tag", children: s.kind })
+            ] }, s.id);
+          }) })
+        ] }) : null,
+        /* @__PURE__ */ jsxs5("div", { className: "sb-composer", children: [
+          /* @__PURE__ */ jsx7(
+            "textarea",
+            {
+              className: "sb-textarea",
+              rows: 2,
+              value: input,
+              onChange: (e) => setInput(e.target.value),
+              placeholder: enabledSources.length > 0 ? askMode === "exact" ? "Look for an exact phrase, symbol, metric, or regex across active sources..." : askMode === "deep_find" ? "Search exhaustively across all active documents for specific facts..." : "Ask a question or look for specific things across your active sources..." : "Add or check a source in the left rail to ask questions...",
+              disabled: asking || enabledSources.length === 0,
+              onKeyDown: (e) => {
+                const isSubmit = typeof sdk.isSubmitEnter === "function" ? sdk.isSubmitEnter(e) : e.key === "Enter" && !e.shiftKey && !e.nativeEvent?.isComposing;
+                if (isSubmit) {
+                  e.preventDefault();
+                  sendQuestion();
+                }
               }
             }
-          }
-        ),
-        /* @__PURE__ */ jsxs5("div", { className: "sb-composer-bar", children: [
-          /* @__PURE__ */ jsxs5("div", { className: "sb-composer-controls", children: [
-            /* @__PURE__ */ jsxs5("span", { className: "sb-composer-count", title: `${enabledSources.length} of ${sources.length} active sources`, children: [
-              /* @__PURE__ */ jsx7("span", { className: "sb-num", children: enabledSources.length }),
-              "/",
-              sources.length,
-              /* @__PURE__ */ jsx7("span", { className: "sb-composer-active-word", children: " active" })
-            ] }),
-            notebook ? /* @__PURE__ */ jsxs5(Fragment3, { children: [
+          ),
+          /* @__PURE__ */ jsxs5("div", { className: "sb-composer-bar", children: [
+            /* @__PURE__ */ jsxs5("div", { className: "sb-composer-controls", children: [
+              /* @__PURE__ */ jsxs5(
+                "button",
+                {
+                  type: "button",
+                  className: "sb-btn sb-btn-ghost",
+                  "data-active": Boolean(effectiveScopedIds),
+                  style: { height: 24, padding: "0 7px", fontSize: 11.5 },
+                  onClick: () => setScopeOpen((v) => !v),
+                  title: "Choose specific sources to search or query",
+                  children: [
+                    /* @__PURE__ */ jsx7(Icon, { name: "Filter", size: 11 }),
+                    /* @__PURE__ */ jsx7("span", { className: "sb-num", children: effectiveScopedIds ? `${activeScopeCount}/${enabledSources.length}` : `${enabledSources.length}/${sources.length}` }),
+                    /* @__PURE__ */ jsx7("span", { className: "sb-composer-active-word", children: effectiveScopedIds ? "scoped" : "active" })
+                  ]
+                }
+              ),
               /* @__PURE__ */ jsxs5("label", { className: "sb-composer-field", children: [
-                /* @__PURE__ */ jsx7("span", { className: "sb-composer-lbl", children: "Persona" }),
+                /* @__PURE__ */ jsx7("span", { className: "sb-composer-lbl", children: "Lookup" }),
                 /* @__PURE__ */ jsx7(
                   "select",
                   {
                     className: "sb-select sb-composer-select",
-                    "aria-label": "Response persona",
-                    title: "Response persona",
-                    value: notebook.persona || "default",
-                    onChange: (e) => onPatchNotebook?.({ persona: e.target.value }),
-                    children: PERSONAS.map((p) => /* @__PURE__ */ jsx7("option", { value: p.id, children: p.label }, p.id))
+                    "aria-label": "Retrieval mode",
+                    title: "Choose retrieval strategy (Auto, Deep Find across all docs, or Exact Match)",
+                    value: askMode,
+                    onChange: (e) => setAskMode(e.target.value),
+                    children: ASK_MODES.map((m) => /* @__PURE__ */ jsx7("option", { value: m.id, children: m.label }, m.id))
                   }
                 )
               ] }),
-              /* @__PURE__ */ jsxs5("label", { className: "sb-composer-field", children: [
-                /* @__PURE__ */ jsx7("span", { className: "sb-composer-lbl", children: "Length" }),
-                /* @__PURE__ */ jsx7(
-                  "select",
-                  {
-                    className: "sb-select sb-composer-select",
-                    "aria-label": "Response length",
-                    title: "Response length",
-                    value: notebook.length || "standard",
-                    onChange: (e) => onPatchNotebook?.({ length: e.target.value }),
-                    children: LENGTHS.map((l) => /* @__PURE__ */ jsx7("option", { value: l.id, children: l.label }, l.id))
-                  }
-                )
-              ] })
-            ] }) : null
-          ] }),
-          /* @__PURE__ */ jsxs5(
-            "button",
-            {
-              type: "button",
-              className: "sb-btn sb-btn-primary sb-composer-ask",
-              disabled: asking || !input.trim() || enabledSources.length === 0,
-              onClick: () => sendQuestion(),
-              children: [
-                /* @__PURE__ */ jsx7(Icon, { name: "ArrowUp", size: 13 }),
-                " Ask"
-              ]
-            }
-          )
+              notebook ? /* @__PURE__ */ jsxs5(Fragment3, { children: [
+                /* @__PURE__ */ jsxs5("label", { className: "sb-composer-field", children: [
+                  /* @__PURE__ */ jsx7("span", { className: "sb-composer-lbl", children: "Persona" }),
+                  /* @__PURE__ */ jsx7(
+                    "select",
+                    {
+                      className: "sb-select sb-composer-select",
+                      "aria-label": "Response persona",
+                      title: "Response persona",
+                      value: notebook.persona || "default",
+                      onChange: (e) => onPatchNotebook?.({ persona: e.target.value }),
+                      children: PERSONAS.map((p) => /* @__PURE__ */ jsx7("option", { value: p.id, children: p.label }, p.id))
+                    }
+                  )
+                ] }),
+                /* @__PURE__ */ jsxs5("label", { className: "sb-composer-field", children: [
+                  /* @__PURE__ */ jsx7("span", { className: "sb-composer-lbl", children: "Length" }),
+                  /* @__PURE__ */ jsx7(
+                    "select",
+                    {
+                      className: "sb-select sb-composer-select",
+                      "aria-label": "Response length",
+                      title: "Response length",
+                      value: notebook.length || "standard",
+                      onChange: (e) => onPatchNotebook?.({ length: e.target.value }),
+                      children: LENGTHS.map((l) => /* @__PURE__ */ jsx7("option", { value: l.id, children: l.label }, l.id))
+                    }
+                  )
+                ] })
+              ] }) : null
+            ] }),
+            /* @__PURE__ */ jsxs5("div", { style: { display: "flex", alignItems: "center", gap: 5 }, children: [
+              onOpenSearch ? /* @__PURE__ */ jsxs5(
+                "button",
+                {
+                  type: "button",
+                  className: "sb-btn",
+                  style: { height: 28 },
+                  title: "Find exact passages across sources (Ctrl+K)",
+                  onClick: () => onOpenSearch(input.trim()),
+                  children: [
+                    /* @__PURE__ */ jsx7(Icon, { name: "Search", size: 12 }),
+                    " Find"
+                  ]
+                }
+              ) : null,
+              /* @__PURE__ */ jsxs5(
+                "button",
+                {
+                  type: "button",
+                  className: "sb-btn sb-btn-primary sb-composer-ask",
+                  disabled: asking || !input.trim() || activeScopeCount === 0,
+                  onClick: () => sendQuestion(),
+                  children: [
+                    /* @__PURE__ */ jsx7(Icon, { name: "ArrowUp", size: 13 }),
+                    " Ask"
+                  ]
+                }
+              )
+            ] })
+          ] })
         ] })
-      ] }) })
+      ] })
     ] }) : null,
     centerTab === "claims" ? /* @__PURE__ */ jsx7("div", { className: "sb-panel-pad sb-scroll", style: { flex: 1 }, children: /* @__PURE__ */ jsxs5("div", { className: "sb-panel-track", children: [
       /* @__PURE__ */ jsxs5("div", { className: "sb-kpi-strip sb-kpi-strip-4", children: [
@@ -5950,7 +6364,7 @@ function ChatPanel({
 }
 
 // desktop-src/components/StudioPanel.jsx
-import { useEffect as useEffect10, useRef as useRef9, useState as useState12 } from "react";
+import { useEffect as useEffect12, useRef as useRef9, useState as useState13 } from "react";
 
 // desktop-src/components/SlideDeckModal.jsx
 import { useEffect as useEffect5, useState as useState4 } from "react";
@@ -6432,8 +6846,326 @@ function SlideDeckModal({
   ] }) });
 }
 
+// desktop-src/components/StudioCustomizeModal.jsx
+import { useEffect as useEffect6, useState as useState5 } from "react";
+import { Fragment as Fragment5, jsx as jsx9, jsxs as jsxs7 } from "react/jsx-runtime";
+var REPORT_TEMPLATES = [
+  { id: "briefing", label: "Briefing" },
+  { id: "study_guide", label: "Study Guide" },
+  { id: "deep_dossier", label: "Deep Dossier" },
+  { id: "literature_review", label: "Literature Review" },
+  { id: "technical_audit", label: "Technical Audit" },
+  { id: "exec_memo", label: "Exec Memo" },
+  { id: "timeline", label: "Timeline" },
+  { id: "faq", label: "FAQ" },
+  { id: "blog", label: "Blog Post" }
+];
+var AUDIO_DURATIONS = [
+  { id: "short", mins: 2, label: "2 min Quick" },
+  { id: "medium", mins: 5, label: "5 min Standard" },
+  { id: "long", mins: 12, label: "12 min Deep Dive" },
+  { id: "deep", mins: 20, label: "20 min Extended" }
+];
+var DEPTH_OPTIONS = [
+  { id: "concise", label: "Concise" },
+  { id: "standard", label: "Standard" },
+  { id: "comprehensive", label: "Comprehensive" }
+];
+var DIFFICULTIES = [
+  { id: "mixed", label: "Mixed" },
+  { id: "foundational", label: "Foundational" },
+  { id: "applied", label: "Applied" },
+  { id: "expert", label: "Expert" }
+];
+var AUDIO_STYLES = [
+  { id: "deep_dive", label: "Deep Dive" },
+  { id: "debate", label: "Debate" },
+  { id: "brief", label: "Quick Brief" },
+  { id: "critique", label: "Critique" }
+];
+var KIND_TITLES = {
+  report: "Customize Study Guide",
+  audio: "Customize Audio Overview",
+  mindmap: "Customize Mind Map",
+  flashcards: "Customize Flashcards",
+  quiz: "Customize Quiz",
+  table: "Customize Data Table",
+  infographic: "Customize Infographic"
+};
+function StudioCustomizeModal({
+  open,
+  kind,
+  sources,
+  capabilities,
+  initialFocus = "",
+  initialDefaults = {},
+  onClose,
+  onGenerate
+}) {
+  const [focus, setFocus] = useState5("");
+  const [template, setTemplate] = useState5("briefing");
+  const [audioStyle, setAudioStyle] = useState5("deep_dive");
+  const [targetMinutes, setTargetMinutes] = useState5(5);
+  const [depth, setDepth] = useState5("standard");
+  const [difficulty, setDifficulty] = useState5("mixed");
+  const [count, setCount] = useState5(12);
+  const [language, setLanguage] = useState5("English");
+  const [includeImages, setIncludeImages] = useState5(false);
+  const [selectedIds, setSelectedIds] = useState5([]);
+  const [srcQuery, setSrcQuery] = useState5("");
+  const enabledSources = (sources || []).filter((s) => s.enabled);
+  useEffect6(() => {
+    if (!open) return;
+    setFocus(initialFocus || "");
+    setTemplate(initialDefaults.template || "briefing");
+    setAudioStyle(initialDefaults.style || "deep_dive");
+    setTargetMinutes(Number(initialDefaults.targetMinutes || 5));
+    setDepth(initialDefaults.depth || (kind === "mindmap" || kind === "table" ? "comprehensive" : "standard"));
+    setDifficulty(initialDefaults.difficulty || "mixed");
+    setCount(
+      kind === "table" ? 20 : kind === "flashcards" ? 20 : kind === "quiz" ? 12 : kind === "infographic" ? 8 : Number(initialDefaults.count || 12)
+    );
+    setLanguage(initialDefaults.language || "English");
+    setIncludeImages(Boolean(initialDefaults.includeImages));
+    setSelectedIds(enabledSources.map((s) => s.id));
+    setSrcQuery("");
+  }, [open, kind]);
+  if (!open || !kind) return null;
+  const filteredSources = srcQuery.trim() ? enabledSources.filter((s) => String(s.title || "").toLowerCase().includes(srcQuery.trim().toLowerCase())) : enabledSources;
+  const durationPresetId = targetMinutes <= 3 ? "short" : targetMinutes <= 7 ? "medium" : targetMinutes <= 15 ? "long" : "deep";
+  function handleSubmit(e) {
+    e.preventDefault();
+    if (!selectedIds.length) return;
+    const params = {
+      ...focus.trim() ? { focus: focus.trim(), instructions: focus.trim() } : {},
+      depth,
+      language,
+      ...selectedIds.length < enabledSources.length ? { source_ids: selectedIds } : {}
+    };
+    if (kind === "report") {
+      params.template = template;
+    } else if (kind === "audio") {
+      params.style = audioStyle;
+      params.target_minutes = Math.max(2, Math.min(30, Number(targetMinutes) || 5));
+      params.duration = durationPresetId;
+    } else if (kind === "flashcards" || kind === "quiz") {
+      params.count = Math.max(3, Math.min(50, Number(count) || 12));
+      params.difficulty = difficulty;
+    } else if (kind === "table" || kind === "infographic") {
+      params.count = Math.max(4, Math.min(40, Number(count) || 12));
+      if (kind === "infographic" && includeImages && capabilities?.image_generate) {
+        params.include_images = true;
+      }
+    }
+    onClose?.();
+    onGenerate?.(kind, params);
+  }
+  return /* @__PURE__ */ jsx9("div", { className: "sb-modal-backdrop", onClick: onClose, children: /* @__PURE__ */ jsxs7("form", { className: "sb-modal sb-modal-wide", onClick: (e) => e.stopPropagation(), onSubmit: handleSubmit, children: [
+    /* @__PURE__ */ jsxs7("div", { className: "sb-modal-head", children: [
+      /* @__PURE__ */ jsxs7("div", { style: { display: "flex", alignItems: "center", gap: 8 }, children: [
+        /* @__PURE__ */ jsx9(Icon, { name: "SlidersHorizontal", size: 14, style: { color: "var(--ui-accent)" } }),
+        /* @__PURE__ */ jsx9("span", { children: KIND_TITLES[kind] || `Customize ${kind}` })
+      ] }),
+      /* @__PURE__ */ jsx9("button", { type: "button", className: "sb-btn sb-btn-ghost sb-btn-icon", onClick: onClose, children: /* @__PURE__ */ jsx9(Icon, { name: "X", size: 14 }) })
+    ] }),
+    /* @__PURE__ */ jsxs7("div", { className: "sb-modal-body sb-scroll", style: { maxHeight: "72vh", gap: 12 }, children: [
+      /* @__PURE__ */ jsxs7("label", { className: "sb-field", children: [
+        /* @__PURE__ */ jsx9("span", { className: "sb-label", children: "Focus, steering prompt, or specific questions to answer" }),
+        /* @__PURE__ */ jsx9(
+          "textarea",
+          {
+            className: "sb-textarea",
+            rows: 3,
+            value: focus,
+            onChange: (e) => setFocus(e.target.value),
+            placeholder: kind === "audio" ? "e.g. Focus on disagreements between benchmarks, tradeoffs, and production caveats..." : kind === "mindmap" ? "e.g. Map architectural dependencies, bottlenecks, and how each paper addresses memory limits..." : kind === "table" ? "e.g. Compare latency, memory footprint, license, and limitations across all 40 sources..." : "Optional custom focus, columns, structure, or angle..."
+          }
+        )
+      ] }),
+      kind === "audio" ? /* @__PURE__ */ jsxs7(Fragment5, { children: [
+        /* @__PURE__ */ jsxs7("div", { className: "sb-field", children: [
+          /* @__PURE__ */ jsxs7("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
+            /* @__PURE__ */ jsx9("span", { className: "sb-label", children: "Episode duration" }),
+            /* @__PURE__ */ jsxs7("span", { className: "sb-mono", style: { fontSize: 11.5, color: "var(--ui-accent)" }, children: [
+              "~",
+              targetMinutes,
+              " min (",
+              Math.max(6, Math.round(targetMinutes * 3)),
+              " turns)"
+            ] })
+          ] }),
+          /* @__PURE__ */ jsx9("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 6 }, children: AUDIO_DURATIONS.map((d) => /* @__PURE__ */ jsx9(
+            "button",
+            {
+              type: "button",
+              className: "sb-btn",
+              "data-active": targetMinutes === d.mins,
+              onClick: () => setTargetMinutes(d.mins),
+              children: d.label
+            },
+            d.id
+          )) }),
+          /* @__PURE__ */ jsx9(
+            "input",
+            {
+              type: "range",
+              min: 2,
+              max: 30,
+              step: 1,
+              value: targetMinutes,
+              onChange: (e) => setTargetMinutes(Number(e.target.value)),
+              "aria-label": "Audio duration in minutes",
+              style: { width: "100%" }
+            }
+          )
+        ] }),
+        /* @__PURE__ */ jsxs7("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }, children: [
+          /* @__PURE__ */ jsxs7("label", { className: "sb-field", children: [
+            /* @__PURE__ */ jsx9("span", { className: "sb-label", children: "Conversation style" }),
+            /* @__PURE__ */ jsx9("select", { className: "sb-select", value: audioStyle, onChange: (e) => setAudioStyle(e.target.value), children: AUDIO_STYLES.map((s) => /* @__PURE__ */ jsx9("option", { value: s.id, children: s.label }, s.id)) })
+          ] }),
+          /* @__PURE__ */ jsxs7("label", { className: "sb-field", children: [
+            /* @__PURE__ */ jsx9("span", { className: "sb-label", children: "Language" }),
+            /* @__PURE__ */ jsx9("select", { className: "sb-select", value: language, onChange: (e) => setLanguage(e.target.value), children: ["English", "Spanish", "French", "German", "Japanese", "Portuguese"].map((l) => /* @__PURE__ */ jsx9("option", { value: l, children: l }, l)) })
+          ] })
+        ] })
+      ] }) : null,
+      kind === "report" ? /* @__PURE__ */ jsxs7("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }, children: [
+        /* @__PURE__ */ jsxs7("label", { className: "sb-field", children: [
+          /* @__PURE__ */ jsx9("span", { className: "sb-label", children: "Template" }),
+          /* @__PURE__ */ jsx9("select", { className: "sb-select", value: template, onChange: (e) => setTemplate(e.target.value), children: REPORT_TEMPLATES.map((t) => /* @__PURE__ */ jsx9("option", { value: t.id, children: t.label }, t.id)) })
+        ] }),
+        /* @__PURE__ */ jsxs7("label", { className: "sb-field", children: [
+          /* @__PURE__ */ jsx9("span", { className: "sb-label", children: "Depth" }),
+          /* @__PURE__ */ jsx9("select", { className: "sb-select", value: depth, onChange: (e) => setDepth(e.target.value), children: DEPTH_OPTIONS.map((d) => /* @__PURE__ */ jsx9("option", { value: d.id, children: d.label }, d.id)) })
+        ] }),
+        /* @__PURE__ */ jsxs7("label", { className: "sb-field", children: [
+          /* @__PURE__ */ jsx9("span", { className: "sb-label", children: "Language" }),
+          /* @__PURE__ */ jsx9("select", { className: "sb-select", value: language, onChange: (e) => setLanguage(e.target.value), children: ["English", "Spanish", "French", "German", "Japanese", "Portuguese"].map((l) => /* @__PURE__ */ jsx9("option", { value: l, children: l }, l)) })
+        ] })
+      ] }) : null,
+      kind === "mindmap" ? /* @__PURE__ */ jsxs7("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }, children: [
+        /* @__PURE__ */ jsxs7("label", { className: "sb-field", children: [
+          /* @__PURE__ */ jsx9("span", { className: "sb-label", children: "Map depth" }),
+          /* @__PURE__ */ jsx9("select", { className: "sb-select", value: depth, onChange: (e) => setDepth(e.target.value), children: DEPTH_OPTIONS.map((d) => /* @__PURE__ */ jsx9("option", { value: d.id, children: d.label }, d.id)) })
+        ] }),
+        /* @__PURE__ */ jsxs7("label", { className: "sb-field", children: [
+          /* @__PURE__ */ jsx9("span", { className: "sb-label", children: "Language" }),
+          /* @__PURE__ */ jsx9("select", { className: "sb-select", value: language, onChange: (e) => setLanguage(e.target.value), children: ["English", "Spanish", "French", "German", "Japanese", "Portuguese"].map((l) => /* @__PURE__ */ jsx9("option", { value: l, children: l }, l)) })
+        ] })
+      ] }) : null,
+      kind === "flashcards" || kind === "quiz" ? /* @__PURE__ */ jsxs7("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }, children: [
+        /* @__PURE__ */ jsxs7("label", { className: "sb-field", children: [
+          /* @__PURE__ */ jsx9("span", { className: "sb-label", children: kind === "quiz" ? "Questions" : "Cards" }),
+          /* @__PURE__ */ jsx9("select", { className: "sb-select", value: count, onChange: (e) => setCount(Number(e.target.value)), children: [5, 10, 15, 20, 30, 40].map((n) => /* @__PURE__ */ jsx9("option", { value: n, children: n }, n)) })
+        ] }),
+        /* @__PURE__ */ jsxs7("label", { className: "sb-field", children: [
+          /* @__PURE__ */ jsx9("span", { className: "sb-label", children: "Difficulty" }),
+          /* @__PURE__ */ jsx9("select", { className: "sb-select", value: difficulty, onChange: (e) => setDifficulty(e.target.value), children: DIFFICULTIES.map((d) => /* @__PURE__ */ jsx9("option", { value: d.id, children: d.label }, d.id)) })
+        ] }),
+        /* @__PURE__ */ jsxs7("label", { className: "sb-field", children: [
+          /* @__PURE__ */ jsx9("span", { className: "sb-label", children: "Language" }),
+          /* @__PURE__ */ jsx9("select", { className: "sb-select", value: language, onChange: (e) => setLanguage(e.target.value), children: ["English", "Spanish", "French", "German", "Japanese", "Portuguese"].map((l) => /* @__PURE__ */ jsx9("option", { value: l, children: l }, l)) })
+        ] })
+      ] }) : null,
+      kind === "table" || kind === "infographic" ? /* @__PURE__ */ jsxs7("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }, children: [
+        /* @__PURE__ */ jsxs7("label", { className: "sb-field", children: [
+          /* @__PURE__ */ jsx9("span", { className: "sb-label", children: kind === "table" ? "Target rows" : "Blocks" }),
+          /* @__PURE__ */ jsx9("select", { className: "sb-select", value: count, onChange: (e) => setCount(Number(e.target.value)), children: (kind === "table" ? [8, 15, 25, 36] : [6, 8, 10, 12]).map((n) => /* @__PURE__ */ jsx9("option", { value: n, children: n }, n)) })
+        ] }),
+        /* @__PURE__ */ jsxs7("label", { className: "sb-field", children: [
+          /* @__PURE__ */ jsx9("span", { className: "sb-label", children: "Depth" }),
+          /* @__PURE__ */ jsx9("select", { className: "sb-select", value: depth, onChange: (e) => setDepth(e.target.value), children: DEPTH_OPTIONS.map((d) => /* @__PURE__ */ jsx9("option", { value: d.id, children: d.label }, d.id)) })
+        ] }),
+        /* @__PURE__ */ jsxs7("label", { className: "sb-field", children: [
+          /* @__PURE__ */ jsx9("span", { className: "sb-label", children: "Language" }),
+          /* @__PURE__ */ jsx9("select", { className: "sb-select", value: language, onChange: (e) => setLanguage(e.target.value), children: ["English", "Spanish", "French", "German", "Japanese", "Portuguese"].map((l) => /* @__PURE__ */ jsx9("option", { value: l, children: l }, l)) })
+        ] })
+      ] }) : null,
+      kind === "infographic" && capabilities?.image_generate ? /* @__PURE__ */ jsxs7("label", { style: { display: "flex", alignItems: "center", gap: 7, fontSize: 12, color: "var(--ui-text-secondary)", cursor: "pointer" }, children: [
+        /* @__PURE__ */ jsx9(
+          "input",
+          {
+            type: "checkbox",
+            className: "sb-checkbox",
+            checked: includeImages,
+            onChange: (e) => setIncludeImages(e.target.checked)
+          }
+        ),
+        "Generate AI illustration banner via Hermes ImageGen"
+      ] }) : null,
+      /* @__PURE__ */ jsxs7("div", { className: "sb-field", children: [
+        /* @__PURE__ */ jsxs7("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }, children: [
+          /* @__PURE__ */ jsxs7("span", { className: "sb-label", children: [
+            "Sources included (",
+            selectedIds.length,
+            "/",
+            enabledSources.length,
+            ")"
+          ] }),
+          /* @__PURE__ */ jsxs7("div", { style: { display: "flex", gap: 6 }, children: [
+            /* @__PURE__ */ jsx9(
+              "button",
+              {
+                type: "button",
+                className: "sb-btn sb-btn-ghost",
+                style: { height: 22, padding: "0 6px", fontSize: 11 },
+                onClick: () => setSelectedIds(enabledSources.map((s) => s.id)),
+                children: "All"
+              }
+            ),
+            /* @__PURE__ */ jsx9(
+              "button",
+              {
+                type: "button",
+                className: "sb-btn sb-btn-ghost",
+                style: { height: 22, padding: "0 6px", fontSize: 11 },
+                onClick: () => setSelectedIds([]),
+                children: "None"
+              }
+            )
+          ] })
+        ] }),
+        enabledSources.length > 6 ? /* @__PURE__ */ jsx9(
+          "input",
+          {
+            className: "sb-input",
+            style: { height: 28, fontSize: 12 },
+            value: srcQuery,
+            onChange: (e) => setSrcQuery(e.target.value),
+            placeholder: "Filter sources..."
+          }
+        ) : null,
+        /* @__PURE__ */ jsx9("div", { className: "sb-scope-list sb-scroll", style: { maxHeight: 150 }, children: filteredSources.map((s) => {
+          const checked = selectedIds.includes(s.id);
+          return /* @__PURE__ */ jsxs7("label", { className: "sb-scope-item", children: [
+            /* @__PURE__ */ jsx9(
+              "input",
+              {
+                type: "checkbox",
+                className: "sb-checkbox",
+                checked,
+                onChange: () => setSelectedIds((prev) => checked ? prev.filter((id) => id !== s.id) : [...prev, s.id])
+              }
+            ),
+            /* @__PURE__ */ jsx9("span", { className: "sb-src-title", style: { flex: 1 }, children: s.title }),
+            /* @__PURE__ */ jsx9("span", { className: "sb-kind-tag", children: s.kind })
+          ] }, s.id);
+        }) })
+      ] })
+    ] }),
+    /* @__PURE__ */ jsxs7("div", { className: "sb-modal-foot", children: [
+      /* @__PURE__ */ jsx9("button", { type: "button", className: "sb-btn", onClick: onClose, children: "Cancel" }),
+      /* @__PURE__ */ jsxs7("button", { type: "submit", className: "sb-btn sb-btn-primary", disabled: selectedIds.length === 0, children: [
+        /* @__PURE__ */ jsx9(Icon, { name: "Sparkles", size: 13 }),
+        " Generate"
+      ] })
+    ] })
+  ] }) });
+}
+
 // desktop-src/components/renderers/StudyGuideView.jsx
-import { jsx as jsx9, jsxs as jsxs7 } from "react/jsx-runtime";
+import { jsx as jsx10, jsxs as jsxs8 } from "react/jsx-runtime";
 function StudyGuideView({ artifact, onOpenChunk }) {
   const md = String(artifact?.spec?.markdown || "");
   const citeOrder = [];
@@ -6445,32 +7177,32 @@ function StudyGuideView({ artifact, onOpenChunk }) {
     }
     return _m;
   });
-  return /* @__PURE__ */ jsxs7("div", { style: { display: "flex", flexDirection: "column", gap: 12 }, children: [
-    /* @__PURE__ */ jsxs7("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" }, children: [
-      /* @__PURE__ */ jsxs7("button", { type: "button", className: "sb-btn", onClick: () => copyText(md), children: [
-        /* @__PURE__ */ jsx9(Icon, { name: "Copy", size: 12 }),
+  return /* @__PURE__ */ jsxs8("div", { style: { display: "flex", flexDirection: "column", gap: 12 }, children: [
+    /* @__PURE__ */ jsxs8("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" }, children: [
+      /* @__PURE__ */ jsxs8("button", { type: "button", className: "sb-btn", onClick: () => copyText(md), children: [
+        /* @__PURE__ */ jsx10(Icon, { name: "Copy", size: 12 }),
         " Copy Markdown"
       ] }),
-      /* @__PURE__ */ jsxs7(
+      /* @__PURE__ */ jsxs8(
         "button",
         {
           type: "button",
           className: "sb-btn",
           onClick: () => downloadTextFile(`${artifact.id || "study-guide"}.md`, md, "text/markdown;charset=utf-8"),
           children: [
-            /* @__PURE__ */ jsx9(Icon, { name: "Download", size: 12 }),
+            /* @__PURE__ */ jsx10(Icon, { name: "Download", size: 12 }),
             " Download .md"
           ]
         }
       )
     ] }),
-    /* @__PURE__ */ jsx9(MarkdownBody, { text: md, citeIndexMap: citeMap, onOpenChunk })
+    /* @__PURE__ */ jsx10(MarkdownBody, { text: md, citeIndexMap: citeMap, onOpenChunk })
   ] });
 }
 
 // desktop-src/components/renderers/AudioOverviewView.jsx
-import { useEffect as useEffect6, useRef as useRef5, useState as useState5 } from "react";
-import { jsx as jsx10, jsxs as jsxs8 } from "react/jsx-runtime";
+import { useEffect as useEffect7, useRef as useRef5, useState as useState6 } from "react";
+import { jsx as jsx11, jsxs as jsxs9 } from "react/jsx-runtime";
 function b64ToBlobUrl(b64, mime = "audio/mpeg") {
   const bin = atob(b64);
   const arr = new Uint8Array(bin.length);
@@ -6486,18 +7218,19 @@ var ENGINE_LABELS = {
 function AudioOverviewView({ nbId, artifact, onOpenChunk, onArtifactUpdated }) {
   const spec = artifact?.spec || {};
   const turns = spec.turns || [];
-  const [audioUrl, setAudioUrl] = useState5("");
-  const [audioBlob, setAudioBlob] = useState5(null);
-  const [loadingAudio, setLoadingAudio] = useState5(false);
-  const [audioPlaying, setAudioPlaying] = useState5(false);
-  const [rate, setRate] = useState5(1);
-  const [speakingIdx, setSpeakingIdx] = useState5(-1);
-  const [question, setQuestion] = useState5("");
-  const [asking, setAsking] = useState5(false);
-  const [replyUrl, setReplyUrl] = useState5("");
-  const [replyPlaying, setReplyPlaying] = useState5(false);
-  const [replyEngine, setReplyEngine] = useState5("");
-  const [canResumeEpisode, setCanResumeEpisode] = useState5(false);
+  const chapters = Array.isArray(spec.chapters) ? spec.chapters : [];
+  const [audioUrl, setAudioUrl] = useState6("");
+  const [audioBlob, setAudioBlob] = useState6(null);
+  const [loadingAudio, setLoadingAudio] = useState6(false);
+  const [audioPlaying, setAudioPlaying] = useState6(false);
+  const [rate, setRate] = useState6(1);
+  const [speakingIdx, setSpeakingIdx] = useState6(-1);
+  const [question, setQuestion] = useState6("");
+  const [asking, setAsking] = useState6(false);
+  const [replyUrl, setReplyUrl] = useState6("");
+  const [replyPlaying, setReplyPlaying] = useState6(false);
+  const [replyEngine, setReplyEngine] = useState6("");
+  const [canResumeEpisode, setCanResumeEpisode] = useState6(false);
   const audioRef = useRef5(null);
   const replyAudioRef = useRef5(null);
   const resumeTimeRef = useRef5(0);
@@ -6506,7 +7239,7 @@ function AudioOverviewView({ nbId, artifact, onOpenChunk, onArtifactUpdated }) {
   const replyUrlRef = useRef5("");
   const canBrowserSpeak = typeof window !== "undefined" && typeof window.speechSynthesis !== "undefined";
   const isActivelyPlaying = audioPlaying || replyPlaying || speakingIdx >= 0;
-  useEffect6(() => {
+  useEffect7(() => {
     stopSpeech();
     let alive = true;
     let createdUrl = "";
@@ -6542,7 +7275,7 @@ function AudioOverviewView({ nbId, artifact, onOpenChunk, onArtifactUpdated }) {
       }
     };
   }, [nbId, artifact?.id, artifact?.has_audio]);
-  useEffect6(() => {
+  useEffect7(() => {
     if (audioRef.current) audioRef.current.playbackRate = rate;
     if (replyAudioRef.current) replyAudioRef.current.playbackRate = rate;
   }, [rate, audioUrl, replyUrl]);
@@ -6715,42 +7448,59 @@ function AudioOverviewView({ nbId, artifact, onOpenChunk, onArtifactUpdated }) {
       setAsking(false);
     }
   }
-  return /* @__PURE__ */ jsxs8("div", { style: { display: "flex", flexDirection: "column", gap: 12 }, children: [
-    /* @__PURE__ */ jsxs8("div", { className: "sb-inf-toolbar", children: [
-      /* @__PURE__ */ jsxs8("div", { style: { display: "flex", alignItems: "center", gap: 8 }, children: [
-        /* @__PURE__ */ jsx10("span", { className: "sb-kind-tag", children: (spec.style || "deep_dive").replace("_", " ") }),
-        /* @__PURE__ */ jsxs8("span", { style: { fontSize: 12, color: "var(--ui-text-secondary)" }, children: [
+  function jumpToTurn(turnIdx) {
+    const idx = Math.max(0, Math.min(Math.max(0, turns.length - 1), Number(turnIdx) || 0));
+    if (audioRef.current && audioUrl && audioRef.current.duration > 0 && turns.length > 0) {
+      audioRef.current.currentTime = idx / turns.length * audioRef.current.duration;
+      audioRef.current.play().catch(() => {
+      });
+      return;
+    }
+    if (canBrowserSpeak && turns.length > 0) {
+      playBrowserSpeech(idx);
+    }
+  }
+  return /* @__PURE__ */ jsxs9("div", { style: { display: "flex", flexDirection: "column", gap: 12 }, children: [
+    /* @__PURE__ */ jsxs9("div", { className: "sb-inf-toolbar", children: [
+      /* @__PURE__ */ jsxs9("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
+        /* @__PURE__ */ jsx11("span", { className: "sb-kind-tag", children: (spec.style || "deep_dive").replace("_", " ") }),
+        spec.target_minutes ? /* @__PURE__ */ jsxs9("span", { className: "sb-kind-tag", children: [
+          "~",
+          Math.round(spec.target_minutes),
+          " min"
+        ] }) : null,
+        /* @__PURE__ */ jsxs9("span", { style: { fontSize: 12, color: "var(--ui-text-secondary)" }, children: [
           (spec.hosts || ["Alex", "Maya"]).join(" & "),
           " \xB7 ",
-          /* @__PURE__ */ jsx10("span", { className: "sb-mono", children: turns.length }),
+          /* @__PURE__ */ jsx11("span", { className: "sb-mono", children: turns.length }),
           " turns"
         ] })
       ] }),
-      /* @__PURE__ */ jsxs8("div", { style: { display: "flex", gap: 5, flexWrap: "wrap" }, children: [
-        /* @__PURE__ */ jsxs8("button", { type: "button", className: "sb-btn", onClick: () => copyText(toMarkdown()), children: [
-          /* @__PURE__ */ jsx10(Icon, { name: "Copy", size: 12 }),
+      /* @__PURE__ */ jsxs9("div", { style: { display: "flex", gap: 5, flexWrap: "wrap" }, children: [
+        /* @__PURE__ */ jsxs9("button", { type: "button", className: "sb-btn", onClick: () => copyText(toMarkdown()), children: [
+          /* @__PURE__ */ jsx11(Icon, { name: "Copy", size: 12 }),
           " Script"
         ] }),
-        /* @__PURE__ */ jsxs8(
+        /* @__PURE__ */ jsxs9(
           "button",
           {
             type: "button",
             className: "sb-btn",
             onClick: () => downloadTextFile(`${artifact.id || "audio-overview"}.md`, toMarkdown(), "text/markdown;charset=utf-8"),
             children: [
-              /* @__PURE__ */ jsx10(Icon, { name: "Download", size: 12 }),
+              /* @__PURE__ */ jsx11(Icon, { name: "Download", size: 12 }),
               " .md"
             ]
           }
         ),
-        audioBlob ? /* @__PURE__ */ jsxs8("button", { type: "button", className: "sb-btn sb-btn-primary", onClick: downloadMp3, children: [
-          /* @__PURE__ */ jsx10(Icon, { name: "Download", size: 12 }),
+        audioBlob ? /* @__PURE__ */ jsxs9("button", { type: "button", className: "sb-btn sb-btn-primary", onClick: downloadMp3, children: [
+          /* @__PURE__ */ jsx11(Icon, { name: "Download", size: 12 }),
           " MP3"
         ] }) : null
       ] })
     ] }),
-    /* @__PURE__ */ jsxs8("div", { className: "sb-audio-stage", children: [
-      /* @__PURE__ */ jsx10(
+    /* @__PURE__ */ jsxs9("div", { className: "sb-audio-stage", children: [
+      /* @__PURE__ */ jsx11(
         DitherCanvas,
         {
           variant: "wave",
@@ -6763,7 +7513,7 @@ function AudioOverviewView({ nbId, artifact, onOpenChunk, onArtifactUpdated }) {
           style: { width: "100%", height: 64, display: "block", borderRadius: 7 }
         }
       ),
-      audioUrl ? /* @__PURE__ */ jsx10(
+      audioUrl ? /* @__PURE__ */ jsx11(
         "audio",
         {
           ref: audioRef,
@@ -6774,32 +7524,32 @@ function AudioOverviewView({ nbId, artifact, onOpenChunk, onArtifactUpdated }) {
           onEnded: () => setAudioPlaying(false),
           style: { width: "100%", height: 36 }
         }
-      ) : /* @__PURE__ */ jsxs8("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }, children: [
-        /* @__PURE__ */ jsxs8("div", { style: { fontSize: 12, color: "var(--ui-text-secondary)", display: "flex", alignItems: "center", gap: 8 }, children: [
-          /* @__PURE__ */ jsx10(Icon, { name: "Headphones", size: 14, style: { color: "var(--ui-accent)" } }),
-          /* @__PURE__ */ jsx10("span", { children: loadingAudio ? "Loading podcast audio..." : "Listen instantly with dual desktop voices, or install free edge-tts / configure Hermes TTS for MP3 episodes & spoken Q&A." })
+      ) : /* @__PURE__ */ jsxs9("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }, children: [
+        /* @__PURE__ */ jsxs9("div", { style: { fontSize: 12, color: "var(--ui-text-secondary)", display: "flex", alignItems: "center", gap: 8 }, children: [
+          /* @__PURE__ */ jsx11(Icon, { name: "Headphones", size: 14, style: { color: "var(--ui-accent)" } }),
+          /* @__PURE__ */ jsx11("span", { children: loadingAudio ? "Loading podcast audio..." : "Listen instantly with dual desktop voices, or install free edge-tts / configure Hermes TTS for MP3 episodes & spoken Q&A." })
         ] }),
-        canBrowserSpeak && turns.length > 0 ? speakingIdx >= 0 ? /* @__PURE__ */ jsxs8("button", { type: "button", className: "sb-btn", onClick: stopSpeech, children: [
-          /* @__PURE__ */ jsx10(Icon, { name: "X", size: 12 }),
+        canBrowserSpeak && turns.length > 0 ? speakingIdx >= 0 ? /* @__PURE__ */ jsxs9("button", { type: "button", className: "sb-btn", onClick: stopSpeech, children: [
+          /* @__PURE__ */ jsx11(Icon, { name: "X", size: 12 }),
           " Stop"
-        ] }) : /* @__PURE__ */ jsxs8("button", { type: "button", className: "sb-btn sb-btn-primary", onClick: () => playBrowserSpeech(0), children: [
-          /* @__PURE__ */ jsx10(Icon, { name: "Play", size: 12 }),
+        ] }) : /* @__PURE__ */ jsxs9("button", { type: "button", className: "sb-btn sb-btn-primary", onClick: () => playBrowserSpeech(0), children: [
+          /* @__PURE__ */ jsx11(Icon, { name: "Play", size: 12 }),
           " Listen aloud"
         ] }) : null
       ] }),
-      replyUrl || canResumeEpisode ? /* @__PURE__ */ jsxs8("div", { className: "sb-audio-reply-bar", children: [
-        /* @__PURE__ */ jsxs8("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
-          /* @__PURE__ */ jsxs8("div", { style: { display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, fontWeight: 600, color: "#10b981" }, children: [
-            /* @__PURE__ */ jsx10(Icon, { name: "Volume2", size: 13 }),
-            /* @__PURE__ */ jsx10("span", { children: "Alex & Maya Live Reply" }),
-            replyEngine ? /* @__PURE__ */ jsx10("span", { className: "sb-kind-tag", children: ENGINE_LABELS[replyEngine] || replyEngine }) : null
+      replyUrl || canResumeEpisode ? /* @__PURE__ */ jsxs9("div", { className: "sb-audio-reply-bar", children: [
+        /* @__PURE__ */ jsxs9("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
+          /* @__PURE__ */ jsxs9("div", { style: { display: "flex", alignItems: "center", gap: 6, fontSize: 11.5, fontWeight: 600, color: "#10b981" }, children: [
+            /* @__PURE__ */ jsx11(Icon, { name: "Volume2", size: 13 }),
+            /* @__PURE__ */ jsx11("span", { children: "Alex & Maya Live Reply" }),
+            replyEngine ? /* @__PURE__ */ jsx11("span", { className: "sb-kind-tag", children: ENGINE_LABELS[replyEngine] || replyEngine }) : null
           ] }),
-          canResumeEpisode ? /* @__PURE__ */ jsxs8("button", { type: "button", className: "sb-btn sb-btn-primary", style: { padding: "3px 9px", fontSize: 11 }, onClick: resumeEpisode, children: [
-            /* @__PURE__ */ jsx10(Icon, { name: "Play", size: 11 }),
+          canResumeEpisode ? /* @__PURE__ */ jsxs9("button", { type: "button", className: "sb-btn sb-btn-primary", style: { padding: "3px 9px", fontSize: 11 }, onClick: resumeEpisode, children: [
+            /* @__PURE__ */ jsx11(Icon, { name: "Play", size: 11 }),
             " Resume Episode"
           ] }) : null
         ] }),
-        replyUrl ? /* @__PURE__ */ jsx10(
+        replyUrl ? /* @__PURE__ */ jsx11(
           "audio",
           {
             ref: replyAudioRef,
@@ -6812,9 +7562,9 @@ function AudioOverviewView({ nbId, artifact, onOpenChunk, onArtifactUpdated }) {
           }
         ) : null
       ] }) : null,
-      /* @__PURE__ */ jsxs8("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6, paddingTop: 4, borderTop: "1px solid var(--ui-stroke-tertiary)" }, children: [
-        /* @__PURE__ */ jsx10("span", { style: { fontSize: 11, color: "var(--ui-text-tertiary)" }, children: "Playback speed" }),
-        /* @__PURE__ */ jsx10("div", { className: "sb-seg", children: [0.75, 1, 1.25, 1.5, 2].map((v) => /* @__PURE__ */ jsxs8(
+      /* @__PURE__ */ jsxs9("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6, paddingTop: 4, borderTop: "1px solid var(--ui-stroke-tertiary)" }, children: [
+        /* @__PURE__ */ jsx11("span", { style: { fontSize: 11, color: "var(--ui-text-tertiary)" }, children: "Playback speed" }),
+        /* @__PURE__ */ jsx11("div", { className: "sb-seg", children: [0.75, 1, 1.25, 1.5, 2].map((v) => /* @__PURE__ */ jsxs9(
           "button",
           {
             type: "button",
@@ -6830,8 +7580,8 @@ function AudioOverviewView({ nbId, artifact, onOpenChunk, onArtifactUpdated }) {
         )) })
       ] })
     ] }),
-    /* @__PURE__ */ jsxs8("form", { onSubmit: askHosts, style: { display: "flex", gap: 6, flexWrap: "wrap" }, children: [
-      /* @__PURE__ */ jsx10(
+    /* @__PURE__ */ jsxs9("form", { onSubmit: askHosts, style: { display: "flex", gap: 6, flexWrap: "wrap" }, children: [
+      /* @__PURE__ */ jsx11(
         "input",
         {
           className: "sb-input",
@@ -6842,19 +7592,38 @@ function AudioOverviewView({ nbId, artifact, onOpenChunk, onArtifactUpdated }) {
           disabled: asking
         }
       ),
-      /* @__PURE__ */ jsxs8("button", { type: "submit", className: "sb-btn sb-btn-primary", disabled: asking || !question.trim(), children: [
-        asking ? /* @__PURE__ */ jsx10(HermesSpinner, { size: 12 }) : /* @__PURE__ */ jsx10(Icon, { name: "Mic", size: 12 }),
+      /* @__PURE__ */ jsxs9("button", { type: "submit", className: "sb-btn sb-btn-primary", disabled: asking || !question.trim(), children: [
+        asking ? /* @__PURE__ */ jsx11(HermesSpinner, { size: 12 }) : /* @__PURE__ */ jsx11(Icon, { name: "Mic", size: 12 }),
         " ",
         asking ? "Hosts replying..." : "Interrupt & Ask"
       ] })
     ] }),
-    /* @__PURE__ */ jsx10("div", { style: { display: "flex", flexDirection: "column", gap: 8 }, children: turns.map((t, idx) => {
+    chapters.length > 0 ? /* @__PURE__ */ jsxs9("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }, children: [
+      /* @__PURE__ */ jsx11("span", { style: { fontSize: 11, color: "var(--ui-text-tertiary)", fontWeight: 600 }, children: "Chapters:" }),
+      chapters.map((ch, idx) => /* @__PURE__ */ jsxs9(
+        "button",
+        {
+          type: "button",
+          className: "sb-chip-q",
+          style: { fontSize: 11, padding: "3px 8px" },
+          onClick: () => jumpToTurn(ch.start_turn),
+          title: ch.summary || ch.title,
+          children: [
+            idx + 1,
+            ". ",
+            ch.title
+          ]
+        },
+        idx
+      ))
+    ] }) : null,
+    /* @__PURE__ */ jsx11("div", { style: { display: "flex", flexDirection: "column", gap: 8 }, children: turns.map((t, idx) => {
       const sp = String(t.speaker || "Host");
       const isHostB = sp.toLowerCase() === "maya" || sp.toLowerCase() === "host b";
       const isListener = sp.toLowerCase() === "listener";
       const isSpeaking = speakingIdx === idx;
       const accent = isListener ? "#10b981" : isHostB ? "#f59e0b" : "var(--ui-accent)";
-      return /* @__PURE__ */ jsxs8(
+      return /* @__PURE__ */ jsxs9(
         "article",
         {
           className: "sb-ledger-row",
@@ -6863,9 +7632,9 @@ function AudioOverviewView({ nbId, artifact, onOpenChunk, onArtifactUpdated }) {
             background: isSpeaking ? "var(--sb-accent-soft)" : void 0
           },
           children: [
-            /* @__PURE__ */ jsxs8("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }, children: [
-              /* @__PURE__ */ jsxs8("div", { style: { display: "flex", alignItems: "center", gap: 7 }, children: [
-                /* @__PURE__ */ jsx10(
+            /* @__PURE__ */ jsxs9("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }, children: [
+              /* @__PURE__ */ jsxs9("div", { style: { display: "flex", alignItems: "center", gap: 7 }, children: [
+                /* @__PURE__ */ jsx11(
                   "span",
                   {
                     className: "sb-mono",
@@ -6885,12 +7654,12 @@ function AudioOverviewView({ nbId, artifact, onOpenChunk, onArtifactUpdated }) {
                     children: sp.slice(0, 1).toUpperCase()
                   }
                 ),
-                /* @__PURE__ */ jsx10("span", { style: { fontSize: 12, fontWeight: 650, color: "var(--ui-text-primary)" }, children: sp }),
-                t.interrupt && !isListener ? /* @__PURE__ */ jsx10("span", { className: "sb-kind-tag", style: { color: "#10b981" }, children: "Live Q&A" }) : null,
-                isSpeaking ? /* @__PURE__ */ jsx10("span", { className: "sb-kind-tag", style: { color: accent }, children: "Speaking" }) : null
+                /* @__PURE__ */ jsx11("span", { style: { fontSize: 12, fontWeight: 650, color: "var(--ui-text-primary)" }, children: sp }),
+                t.interrupt && !isListener ? /* @__PURE__ */ jsx11("span", { className: "sb-kind-tag", style: { color: "#10b981" }, children: "Live Q&A" }) : null,
+                isSpeaking ? /* @__PURE__ */ jsx11("span", { className: "sb-kind-tag", style: { color: accent }, children: "Speaking" }) : null
               ] }),
-              /* @__PURE__ */ jsxs8("div", { style: { display: "flex", gap: 4, alignItems: "center" }, children: [
-                t.audio_file || t.interrupt && sp.toLowerCase() === "alex" && canBrowserSpeak ? /* @__PURE__ */ jsxs8(
+              /* @__PURE__ */ jsxs9("div", { style: { display: "flex", gap: 4, alignItems: "center" }, children: [
+                t.audio_file || t.interrupt && sp.toLowerCase() === "alex" && canBrowserSpeak ? /* @__PURE__ */ jsxs9(
                   "button",
                   {
                     type: "button",
@@ -6899,15 +7668,15 @@ function AudioOverviewView({ nbId, artifact, onOpenChunk, onArtifactUpdated }) {
                     onClick: () => replaySavedReply(t.audio_file, idx),
                     title: "Play spoken host answer",
                     children: [
-                      /* @__PURE__ */ jsx10(Icon, { name: "Volume2", size: 11 }),
+                      /* @__PURE__ */ jsx11(Icon, { name: "Volume2", size: 11 }),
                       " Play"
                     ]
                   }
                 ) : null,
-                (t.cites || []).map((cid, cIdx) => /* @__PURE__ */ jsx10("button", { type: "button", className: "sb-cite", onClick: () => onOpenChunk?.(cid), title: `Inspect ${cid}`, children: cIdx + 1 }, cid))
+                (t.cites || []).map((cid, cIdx) => /* @__PURE__ */ jsx11("button", { type: "button", className: "sb-cite", onClick: () => onOpenChunk?.(cid), title: `Inspect ${cid}`, children: cIdx + 1 }, cid))
               ] })
             ] }),
-            /* @__PURE__ */ jsx10("div", { style: { fontSize: 12.5, lineHeight: 1.58, color: "var(--ui-text-secondary)" }, children: t.text })
+            /* @__PURE__ */ jsx11("div", { style: { fontSize: 12.5, lineHeight: 1.58, color: "var(--ui-text-secondary)" }, children: t.text })
           ]
         },
         t.id || idx
@@ -6917,8 +7686,8 @@ function AudioOverviewView({ nbId, artifact, onOpenChunk, onArtifactUpdated }) {
 }
 
 // desktop-src/components/renderers/FlashcardsView.jsx
-import { useEffect as useEffect7, useState as useState6 } from "react";
-import { Fragment as Fragment5, jsx as jsx11, jsxs as jsxs9 } from "react/jsx-runtime";
+import { useEffect as useEffect8, useState as useState7 } from "react";
+import { Fragment as Fragment6, jsx as jsx12, jsxs as jsxs10 } from "react/jsx-runtime";
 function nextSm2(prev, quality) {
   const ease = Math.max(1.3, (prev?.ease ?? 2.5) + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02)));
   let reps = prev?.reps ?? 0;
@@ -6947,14 +7716,14 @@ function fmtInterval(days) {
 }
 function FlashcardsView({ nbId, artifact, onOpenChunk, onArtifactUpdated, onStateSaved }) {
   const cards = artifact?.spec?.cards || [];
-  const [order, setOrder] = useState6(() => cards.map((_, i) => i));
-  const [cursor, setCursor] = useState6(0);
-  const [flipped, setFlipped] = useState6(false);
-  const [showHint, setShowHint] = useState6(false);
-  const [viewMode, setViewMode] = useState6("deck");
-  const [sessionReviewed, setSessionReviewed] = useState6(0);
-  const [sm2, setSm2] = useState6(() => artifact?.state?.sm2 || {});
-  useEffect7(() => {
+  const [order, setOrder] = useState7(() => cards.map((_, i) => i));
+  const [cursor, setCursor] = useState7(0);
+  const [flipped, setFlipped] = useState7(false);
+  const [showHint, setShowHint] = useState7(false);
+  const [viewMode, setViewMode] = useState7("deck");
+  const [sessionReviewed, setSessionReviewed] = useState7(0);
+  const [sm2, setSm2] = useState7(() => artifact?.state?.sm2 || {});
+  useEffect8(() => {
     setOrder(cards.map((_, i) => i));
     setCursor(0);
     setFlipped(false);
@@ -6964,7 +7733,7 @@ function FlashcardsView({ nbId, artifact, onOpenChunk, onArtifactUpdated, onStat
     setSm2(artifact?.state?.sm2 || {});
   }, [artifact?.id]);
   if (!cards.length) {
-    return /* @__PURE__ */ jsx11("div", { className: "sb-empty", children: "No flashcards in this deck." });
+    return /* @__PURE__ */ jsx12("div", { className: "sb-empty", children: "No flashcards in this deck." });
   }
   const card = cards[order[cursor] ?? 0] || cards[0];
   const cardId = card.id || String(order[cursor] ?? 0);
@@ -7029,65 +7798,65 @@ function FlashcardsView({ nbId, artifact, onOpenChunk, onArtifactUpdated, onStat
     });
     downloadTextFile(`${artifact.id || "flashcards"}-anki.tsv`, lines.join("\n"), "text/tab-separated-values;charset=utf-8");
   }
-  return /* @__PURE__ */ jsxs9("div", { style: { display: "flex", flexDirection: "column", gap: 12 }, children: [
-    /* @__PURE__ */ jsxs9("div", { className: "sb-dt-kpis", children: [
-      /* @__PURE__ */ jsxs9("div", { className: "sb-dt-kpi", children: [
-        /* @__PURE__ */ jsx11("div", { className: "sb-dt-kpi-lbl", children: "Deck" }),
-        /* @__PURE__ */ jsxs9("div", { className: "sb-dt-kpi-val sb-mono", children: [
+  return /* @__PURE__ */ jsxs10("div", { style: { display: "flex", flexDirection: "column", gap: 12 }, children: [
+    /* @__PURE__ */ jsxs10("div", { className: "sb-dt-kpis", children: [
+      /* @__PURE__ */ jsxs10("div", { className: "sb-dt-kpi", children: [
+        /* @__PURE__ */ jsx12("div", { className: "sb-dt-kpi-lbl", children: "Deck" }),
+        /* @__PURE__ */ jsxs10("div", { className: "sb-dt-kpi-val sb-mono", children: [
           cursor + 1,
           " / ",
           cards.length
         ] })
       ] }),
-      /* @__PURE__ */ jsxs9("div", { className: "sb-dt-kpi", children: [
-        /* @__PURE__ */ jsx11("div", { className: "sb-dt-kpi-lbl", children: "Due Now" }),
-        /* @__PURE__ */ jsx11("div", { className: "sb-dt-kpi-val sb-mono", style: { color: due > 0 ? "#f59e0b" : "#10b981" }, children: due })
+      /* @__PURE__ */ jsxs10("div", { className: "sb-dt-kpi", children: [
+        /* @__PURE__ */ jsx12("div", { className: "sb-dt-kpi-lbl", children: "Due Now" }),
+        /* @__PURE__ */ jsx12("div", { className: "sb-dt-kpi-val sb-mono", style: { color: due > 0 ? "#f59e0b" : "#10b981" }, children: due })
       ] }),
-      /* @__PURE__ */ jsxs9("div", { className: "sb-dt-kpi", children: [
-        /* @__PURE__ */ jsx11("div", { className: "sb-dt-kpi-lbl", children: "Mastered" }),
-        /* @__PURE__ */ jsx11("div", { className: "sb-dt-kpi-val sb-mono", style: { color: "#10b981" }, children: mastered })
+      /* @__PURE__ */ jsxs10("div", { className: "sb-dt-kpi", children: [
+        /* @__PURE__ */ jsx12("div", { className: "sb-dt-kpi-lbl", children: "Mastered" }),
+        /* @__PURE__ */ jsx12("div", { className: "sb-dt-kpi-val sb-mono", style: { color: "#10b981" }, children: mastered })
       ] }),
-      /* @__PURE__ */ jsxs9("div", { className: "sb-dt-kpi", children: [
-        /* @__PURE__ */ jsx11("div", { className: "sb-dt-kpi-lbl", children: "Session" }),
-        /* @__PURE__ */ jsx11("div", { className: "sb-dt-kpi-val sb-mono", style: { color: "var(--ui-accent)" }, children: sessionReviewed })
+      /* @__PURE__ */ jsxs10("div", { className: "sb-dt-kpi", children: [
+        /* @__PURE__ */ jsx12("div", { className: "sb-dt-kpi-lbl", children: "Session" }),
+        /* @__PURE__ */ jsx12("div", { className: "sb-dt-kpi-val sb-mono", style: { color: "var(--ui-accent)" }, children: sessionReviewed })
       ] })
     ] }),
-    /* @__PURE__ */ jsxs9("div", { className: "sb-inf-toolbar", children: [
-      /* @__PURE__ */ jsxs9("div", { className: "sb-seg", role: "group", "aria-label": "Flashcard mode", children: [
-        /* @__PURE__ */ jsxs9("button", { type: "button", className: "sb-seg-btn", "data-active": viewMode === "deck", onClick: () => setViewMode("deck"), children: [
-          /* @__PURE__ */ jsx11(Icon, { name: "Layers", size: 12 }),
+    /* @__PURE__ */ jsxs10("div", { className: "sb-inf-toolbar", children: [
+      /* @__PURE__ */ jsxs10("div", { className: "sb-seg", role: "group", "aria-label": "Flashcard mode", children: [
+        /* @__PURE__ */ jsxs10("button", { type: "button", className: "sb-seg-btn", "data-active": viewMode === "deck", onClick: () => setViewMode("deck"), children: [
+          /* @__PURE__ */ jsx12(Icon, { name: "Layers", size: 12 }),
           " Study Deck"
         ] }),
-        /* @__PURE__ */ jsxs9("button", { type: "button", className: "sb-seg-btn", "data-active": viewMode === "browse", onClick: () => setViewMode("browse"), children: [
-          /* @__PURE__ */ jsx11(Icon, { name: "LayoutGrid", size: 12 }),
+        /* @__PURE__ */ jsxs10("button", { type: "button", className: "sb-seg-btn", "data-active": viewMode === "browse", onClick: () => setViewMode("browse"), children: [
+          /* @__PURE__ */ jsx12(Icon, { name: "LayoutGrid", size: 12 }),
           " Browse All (",
           cards.length,
           ")"
         ] })
       ] }),
-      /* @__PURE__ */ jsxs9("div", { style: { display: "flex", gap: 5, flexWrap: "wrap" }, children: [
-        /* @__PURE__ */ jsxs9("button", { type: "button", className: "sb-btn", onClick: shuffle, children: [
-          /* @__PURE__ */ jsx11(Icon, { name: "Shuffle", size: 12 }),
+      /* @__PURE__ */ jsxs10("div", { style: { display: "flex", gap: 5, flexWrap: "wrap" }, children: [
+        /* @__PURE__ */ jsxs10("button", { type: "button", className: "sb-btn", onClick: shuffle, children: [
+          /* @__PURE__ */ jsx12(Icon, { name: "Shuffle", size: 12 }),
           " Shuffle"
         ] }),
-        /* @__PURE__ */ jsxs9("button", { type: "button", className: "sb-btn", onClick: exportCsv, children: [
-          /* @__PURE__ */ jsx11(Icon, { name: "Download", size: 12 }),
+        /* @__PURE__ */ jsxs10("button", { type: "button", className: "sb-btn", onClick: exportCsv, children: [
+          /* @__PURE__ */ jsx12(Icon, { name: "Download", size: 12 }),
           " CSV"
         ] }),
-        /* @__PURE__ */ jsxs9("button", { type: "button", className: "sb-btn", onClick: exportAnki, title: "Export tab-separated deck ready for Anki import", children: [
-          /* @__PURE__ */ jsx11(Icon, { name: "Download", size: 12 }),
+        /* @__PURE__ */ jsxs10("button", { type: "button", className: "sb-btn", onClick: exportAnki, title: "Export tab-separated deck ready for Anki import", children: [
+          /* @__PURE__ */ jsx12(Icon, { name: "Download", size: 12 }),
           " Anki TSV"
         ] })
       ] })
     ] }),
-    /* @__PURE__ */ jsxs9("div", { className: "sb-fc-mastery-bar", title: `Mastered ${mastered} | Learning ${learning} | New/Due ${Math.max(0, cards.length - mastered - learning)}`, children: [
-      /* @__PURE__ */ jsx11("div", { style: { width: `${masteredPct}%`, background: "#10b981" } }),
-      /* @__PURE__ */ jsx11("div", { style: { width: `${learningPct}%`, background: "var(--ui-accent)" } })
+    /* @__PURE__ */ jsxs10("div", { className: "sb-fc-mastery-bar", title: `Mastered ${mastered} | Learning ${learning} | New/Due ${Math.max(0, cards.length - mastered - learning)}`, children: [
+      /* @__PURE__ */ jsx12("div", { style: { width: `${masteredPct}%`, background: "#10b981" } }),
+      /* @__PURE__ */ jsx12("div", { style: { width: `${learningPct}%`, background: "var(--ui-accent)" } })
     ] }),
-    viewMode === "browse" ? /* @__PURE__ */ jsx11("div", { className: "sb-dt-cards-grid", children: cards.map((c, cIdx) => {
+    viewMode === "browse" ? /* @__PURE__ */ jsx12("div", { className: "sb-dt-cards-grid", children: cards.map((c, cIdx) => {
       const st = sm2[c.id || String(cIdx)];
       const status = (st?.reps || 0) >= 2 ? "Mastered" : (st?.reps || 0) === 1 ? "Learning" : "Due";
-      return /* @__PURE__ */ jsxs9(
+      return /* @__PURE__ */ jsxs10(
         "div",
         {
           className: "sb-dt-card",
@@ -7099,24 +7868,24 @@ function FlashcardsView({ nbId, artifact, onOpenChunk, onArtifactUpdated, onStat
             setViewMode("deck");
           },
           children: [
-            /* @__PURE__ */ jsxs9("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }, children: [
-              /* @__PURE__ */ jsxs9("span", { className: "sb-mono", style: { fontSize: 10.5, color: "var(--ui-text-tertiary)" }, children: [
+            /* @__PURE__ */ jsxs10("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }, children: [
+              /* @__PURE__ */ jsxs10("span", { className: "sb-mono", style: { fontSize: 10.5, color: "var(--ui-text-tertiary)" }, children: [
                 "CARD 0",
                 cIdx + 1
               ] }),
-              /* @__PURE__ */ jsx11("span", { className: "sb-verdict", "data-v": status === "Mastered" ? "supported" : status === "Learning" ? "partial" : void 0, style: { fontSize: 10 }, children: status })
+              /* @__PURE__ */ jsx12("span", { className: "sb-verdict", "data-v": status === "Mastered" ? "supported" : status === "Learning" ? "partial" : void 0, style: { fontSize: 10 }, children: status })
             ] }),
-            /* @__PURE__ */ jsx11("div", { style: { fontWeight: 650, fontSize: 13, color: "var(--ui-text-primary)", lineHeight: 1.4 }, children: c.front }),
-            /* @__PURE__ */ jsx11("div", { style: { fontSize: 12, color: "var(--ui-text-secondary)", lineHeight: 1.5, paddingTop: 6, borderTop: "1px solid var(--ui-stroke-tertiary)" }, children: c.back })
+            /* @__PURE__ */ jsx12("div", { style: { fontWeight: 650, fontSize: 13, color: "var(--ui-text-primary)", lineHeight: 1.4 }, children: c.front }),
+            /* @__PURE__ */ jsx12("div", { style: { fontSize: 12, color: "var(--ui-text-secondary)", lineHeight: 1.5, paddingTop: 6, borderTop: "1px solid var(--ui-stroke-tertiary)" }, children: c.back })
           ]
         },
         c.id || cIdx
       );
-    }) }) : /* @__PURE__ */ jsxs9(Fragment5, { children: [
-      /* @__PURE__ */ jsxs9("div", { className: "sb-fc-stack", children: [
-        /* @__PURE__ */ jsx11("div", { className: "sb-fc-layer sb-fc-layer-2", "aria-hidden": "true" }),
-        /* @__PURE__ */ jsx11("div", { className: "sb-fc-layer sb-fc-layer-1", "aria-hidden": "true" }),
-        /* @__PURE__ */ jsxs9(
+    }) }) : /* @__PURE__ */ jsxs10(Fragment6, { children: [
+      /* @__PURE__ */ jsxs10("div", { className: "sb-fc-stack", children: [
+        /* @__PURE__ */ jsx12("div", { className: "sb-fc-layer sb-fc-layer-2", "aria-hidden": "true" }),
+        /* @__PURE__ */ jsx12("div", { className: "sb-fc-layer sb-fc-layer-1", "aria-hidden": "true" }),
+        /* @__PURE__ */ jsxs10(
           "div",
           {
             className: "sb-fc-card sb-fc-card-rich",
@@ -7144,14 +7913,14 @@ function FlashcardsView({ nbId, artifact, onOpenChunk, onArtifactUpdated, onStat
               }
             },
             children: [
-              /* @__PURE__ */ jsx11(
+              /* @__PURE__ */ jsx12(
                 "div",
                 {
                   className: "sb-sl-top-ribbon",
                   style: { background: flipped ? "#10b981" : "var(--ui-accent)" }
                 }
               ),
-              /* @__PURE__ */ jsx11(
+              /* @__PURE__ */ jsx12(
                 DitherCanvas,
                 {
                   variant: "mesh",
@@ -7164,8 +7933,8 @@ function FlashcardsView({ nbId, artifact, onOpenChunk, onArtifactUpdated, onStat
                   style: { position: "absolute", inset: "0 0 auto 0", width: "100%", height: 92, pointerEvents: "none" }
                 }
               ),
-              /* @__PURE__ */ jsxs9("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", position: "relative" }, children: [
-                /* @__PURE__ */ jsx11(
+              /* @__PURE__ */ jsxs10("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", position: "relative" }, children: [
+                /* @__PURE__ */ jsx12(
                   "span",
                   {
                     className: "sb-kind-tag",
@@ -7173,15 +7942,15 @@ function FlashcardsView({ nbId, artifact, onOpenChunk, onArtifactUpdated, onStat
                     children: flipped ? "VERIFIED ANSWER" : "STUDY PROMPT"
                   }
                 ),
-                /* @__PURE__ */ jsxs9("div", { style: { display: "flex", alignItems: "center", gap: 6 }, children: [
-                  (card.tags || []).slice(0, 2).map((t) => /* @__PURE__ */ jsxs9("span", { className: "sb-dt-tag", style: { fontSize: 10 }, children: [
+                /* @__PURE__ */ jsxs10("div", { style: { display: "flex", alignItems: "center", gap: 6 }, children: [
+                  (card.tags || []).slice(0, 2).map((t) => /* @__PURE__ */ jsxs10("span", { className: "sb-dt-tag", style: { fontSize: 10 }, children: [
                     "#",
                     t
                   ] }, t)),
-                  /* @__PURE__ */ jsx11("span", { style: { fontSize: 11, color: "var(--ui-text-tertiary)" }, children: "Space to flip" })
+                  /* @__PURE__ */ jsx12("span", { style: { fontSize: 11, color: "var(--ui-text-tertiary)" }, children: "Space to flip" })
                 ] })
               ] }),
-              /* @__PURE__ */ jsx11(
+              /* @__PURE__ */ jsx12(
                 "div",
                 {
                   style: {
@@ -7197,16 +7966,16 @@ function FlashcardsView({ nbId, artifact, onOpenChunk, onArtifactUpdated, onStat
                   children: flipped ? card.back : card.front
                 }
               ),
-              !flipped && showHint && card.hint ? /* @__PURE__ */ jsxs9("div", { className: "sb-quote-box", style: { position: "relative" }, onClick: (e) => e.stopPropagation(), children: [
-                /* @__PURE__ */ jsx11("strong", { style: { fontSize: 10, letterSpacing: "0.06em", color: "var(--ui-text-tertiary)", display: "block" }, children: "HINT" }),
+              !flipped && showHint && card.hint ? /* @__PURE__ */ jsxs10("div", { className: "sb-quote-box", style: { position: "relative" }, onClick: (e) => e.stopPropagation(), children: [
+                /* @__PURE__ */ jsx12("strong", { style: { fontSize: 10, letterSpacing: "0.06em", color: "var(--ui-text-tertiary)", display: "block" }, children: "HINT" }),
                 card.hint
               ] }) : null,
-              /* @__PURE__ */ jsxs9("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, position: "relative", paddingTop: 10, borderTop: "1px solid var(--ui-stroke-tertiary)" }, children: [
-                /* @__PURE__ */ jsxs9("div", { style: { display: "flex", gap: 5, alignItems: "center", flexWrap: "wrap" }, onClick: (e) => e.stopPropagation(), children: [
-                  /* @__PURE__ */ jsx11("span", { style: { fontSize: 11, color: "var(--ui-text-tertiary)" }, children: "Sources:" }),
-                  (card.cites || []).map((cid, idx) => /* @__PURE__ */ jsx11("button", { type: "button", className: "sb-cite", onClick: () => onOpenChunk?.(cid), title: `Inspect ${cid}`, children: idx + 1 }, cid))
+              /* @__PURE__ */ jsxs10("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, position: "relative", paddingTop: 10, borderTop: "1px solid var(--ui-stroke-tertiary)" }, children: [
+                /* @__PURE__ */ jsxs10("div", { style: { display: "flex", gap: 5, alignItems: "center", flexWrap: "wrap" }, onClick: (e) => e.stopPropagation(), children: [
+                  /* @__PURE__ */ jsx12("span", { style: { fontSize: 11, color: "var(--ui-text-tertiary)" }, children: "Sources:" }),
+                  (card.cites || []).map((cid, idx) => /* @__PURE__ */ jsx12("button", { type: "button", className: "sb-cite", onClick: () => onOpenChunk?.(cid), title: `Inspect ${cid}`, children: idx + 1 }, cid))
                 ] }),
-                !flipped && card.hint ? /* @__PURE__ */ jsx11(
+                !flipped && card.hint ? /* @__PURE__ */ jsx12(
                   "button",
                   {
                     type: "button",
@@ -7217,13 +7986,13 @@ function FlashcardsView({ nbId, artifact, onOpenChunk, onArtifactUpdated, onStat
                     },
                     children: showHint ? "Hide hint" : "Show hint (H)"
                   }
-                ) : /* @__PURE__ */ jsx11("span", { className: "sb-mono", style: { fontSize: 10.5, color: "var(--ui-text-tertiary)" }, children: cardState?.reps ? `Reps: ${cardState.reps} \xB7 Ease ${cardState.ease}` : "New card" })
+                ) : /* @__PURE__ */ jsx12("span", { className: "sb-mono", style: { fontSize: 10.5, color: "var(--ui-text-tertiary)" }, children: cardState?.reps ? `Reps: ${cardState.reps} \xB7 Ease ${cardState.ease}` : "New card" })
               ] })
             ]
           }
         )
       ] }),
-      flipped ? /* @__PURE__ */ jsx11("div", { className: "sb-fc-grade-row", children: gradePreviews.map((g) => /* @__PURE__ */ jsxs9(
+      flipped ? /* @__PURE__ */ jsx12("div", { className: "sb-fc-grade-row", children: gradePreviews.map((g) => /* @__PURE__ */ jsxs10(
         "button",
         {
           type: "button",
@@ -7231,8 +8000,8 @@ function FlashcardsView({ nbId, artifact, onOpenChunk, onArtifactUpdated, onStat
           "data-tone": g.tone,
           onClick: () => grade(g.q),
           children: [
-            /* @__PURE__ */ jsx11("span", { style: { fontWeight: 650, fontSize: 12.5 }, children: g.label }),
-            /* @__PURE__ */ jsxs9("span", { className: "sb-mono", style: { fontSize: 10.5, opacity: 0.78 }, children: [
+            /* @__PURE__ */ jsx12("span", { style: { fontWeight: 650, fontSize: 12.5 }, children: g.label }),
+            /* @__PURE__ */ jsxs10("span", { className: "sb-mono", style: { fontSize: 10.5, opacity: 0.78 }, children: [
               g.interval,
               " \xB7 [",
               g.key,
@@ -7241,8 +8010,8 @@ function FlashcardsView({ nbId, artifact, onOpenChunk, onArtifactUpdated, onStat
           ]
         },
         g.q
-      )) }) : /* @__PURE__ */ jsxs9("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }, children: [
-        /* @__PURE__ */ jsxs9(
+      )) }) : /* @__PURE__ */ jsxs10("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }, children: [
+        /* @__PURE__ */ jsxs10(
           "button",
           {
             type: "button",
@@ -7253,13 +8022,13 @@ function FlashcardsView({ nbId, artifact, onOpenChunk, onArtifactUpdated, onStat
               setCursor((c) => (c - 1 + order.length) % order.length);
             },
             children: [
-              /* @__PURE__ */ jsx11(Icon, { name: "ChevronLeft", size: 13 }),
+              /* @__PURE__ */ jsx12(Icon, { name: "ChevronLeft", size: 13 }),
               " Prev"
             ]
           }
         ),
-        /* @__PURE__ */ jsx11("button", { type: "button", className: "sb-btn sb-btn-primary", style: { minWidth: 156 }, onClick: () => setFlipped(true), children: "Reveal answer" }),
-        /* @__PURE__ */ jsxs9(
+        /* @__PURE__ */ jsx12("button", { type: "button", className: "sb-btn sb-btn-primary", style: { minWidth: 156 }, onClick: () => setFlipped(true), children: "Reveal answer" }),
+        /* @__PURE__ */ jsxs10(
           "button",
           {
             type: "button",
@@ -7271,7 +8040,7 @@ function FlashcardsView({ nbId, artifact, onOpenChunk, onArtifactUpdated, onStat
             },
             children: [
               "Next ",
-              /* @__PURE__ */ jsx11(Icon, { name: "ChevronRight", size: 13 })
+              /* @__PURE__ */ jsx12(Icon, { name: "ChevronRight", size: 13 })
             ]
           }
         )
@@ -7281,8 +8050,8 @@ function FlashcardsView({ nbId, artifact, onOpenChunk, onArtifactUpdated, onStat
 }
 
 // desktop-src/components/renderers/QuizView.jsx
-import { useEffect as useEffect8, useState as useState7 } from "react";
-import { Fragment as Fragment6, jsx as jsx12, jsxs as jsxs10 } from "react/jsx-runtime";
+import { useEffect as useEffect9, useState as useState8 } from "react";
+import { Fragment as Fragment7, jsx as jsx13, jsxs as jsxs11 } from "react/jsx-runtime";
 function isCorrectChoice(q, chosen) {
   if (chosen === void 0 || chosen === null) return false;
   if (typeof q.answer === "number") return chosen === q.answer;
@@ -7300,12 +8069,12 @@ function questionTypeLabel(q) {
 }
 function QuizView({ artifact, onOpenChunk }) {
   const questions = artifact?.spec?.questions || [];
-  const [answers, setAnswers] = useState7({});
-  const [cursor, setCursor] = useState7(0);
-  const [viewMode, setViewMode] = useState7("focus");
-  const [retryMissedOnly, setRetryMissedOnly] = useState7(false);
-  const [shortDraft, setShortDraft] = useState7("");
-  useEffect8(() => {
+  const [answers, setAnswers] = useState8({});
+  const [cursor, setCursor] = useState8(0);
+  const [viewMode, setViewMode] = useState8("focus");
+  const [retryMissedOnly, setRetryMissedOnly] = useState8(false);
+  const [shortDraft, setShortDraft] = useState8("");
+  useEffect9(() => {
     setAnswers({});
     setCursor(0);
     setViewMode("focus");
@@ -7313,7 +8082,7 @@ function QuizView({ artifact, onOpenChunk }) {
     setShortDraft("");
   }, [artifact?.id]);
   if (!questions.length) {
-    return /* @__PURE__ */ jsx12("div", { className: "sb-empty", children: "No questions in this quiz." });
+    return /* @__PURE__ */ jsx13("div", { className: "sb-empty", children: "No questions in this quiz." });
   }
   const answeredCount = Object.keys(answers).length;
   const correctCount = questions.filter((q, idx) => isCorrectChoice(q, answers[q.id || idx])).length;
@@ -7355,29 +8124,29 @@ function QuizView({ artifact, onOpenChunk }) {
     const ok = answered && isCorrectChoice(q, chosen);
     const opts = q.options && q.options.length ? q.options : q.type === "tf" ? ["True", "False"] : [];
     const useGrid = opts.length === 2 || isFocus && opts.length === 4 && opts.every((o) => String(o).length < 95);
-    return /* @__PURE__ */ jsxs10("article", { className: isFocus ? "sb-qz-stage" : "sb-ledger-row", style: isFocus ? void 0 : { gap: 10 }, children: [
-      isFocus ? /* @__PURE__ */ jsxs10("div", { className: "sb-qz-stage-top", children: [
-        /* @__PURE__ */ jsxs10("span", { className: "sb-mono", style: { fontSize: 10.5, fontWeight: 700, letterSpacing: "0.06em", color: "var(--ui-accent)" }, children: [
+    return /* @__PURE__ */ jsxs11("article", { className: isFocus ? "sb-qz-stage" : "sb-ledger-row", style: isFocus ? void 0 : { gap: 10 }, children: [
+      isFocus ? /* @__PURE__ */ jsxs11("div", { className: "sb-qz-stage-top", children: [
+        /* @__PURE__ */ jsxs11("span", { className: "sb-mono", style: { fontSize: 10.5, fontWeight: 700, letterSpacing: "0.06em", color: "var(--ui-accent)" }, children: [
           "QUESTION ",
           origIdx + 1,
           " OF ",
           questions.length
         ] }),
-        /* @__PURE__ */ jsxs10("div", { style: { display: "flex", alignItems: "center", gap: 6 }, children: [
-          /* @__PURE__ */ jsx12("span", { className: "sb-kind-tag", children: questionTypeLabel(q) }),
-          answered ? /* @__PURE__ */ jsx12("span", { className: "sb-verdict", "data-v": ok ? "supported" : "unsupported", children: ok ? "Correct" : "Missed" }) : null
+        /* @__PURE__ */ jsxs11("div", { style: { display: "flex", alignItems: "center", gap: 6 }, children: [
+          /* @__PURE__ */ jsx13("span", { className: "sb-kind-tag", children: questionTypeLabel(q) }),
+          answered ? /* @__PURE__ */ jsx13("span", { className: "sb-verdict", "data-v": ok ? "supported" : "unsupported", children: ok ? "Correct" : "Missed" }) : null
         ] })
-      ] }) : /* @__PURE__ */ jsxs10("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }, children: [
-        /* @__PURE__ */ jsxs10("div", { style: { display: "flex", alignItems: "center", gap: 7 }, children: [
-          /* @__PURE__ */ jsxs10("span", { className: "sb-mono", style: { fontSize: 11, fontWeight: 700, color: "var(--ui-accent)" }, children: [
+      ] }) : /* @__PURE__ */ jsxs11("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }, children: [
+        /* @__PURE__ */ jsxs11("div", { style: { display: "flex", alignItems: "center", gap: 7 }, children: [
+          /* @__PURE__ */ jsxs11("span", { className: "sb-mono", style: { fontSize: 11, fontWeight: 700, color: "var(--ui-accent)" }, children: [
             "Q",
             origIdx + 1
           ] }),
-          /* @__PURE__ */ jsx12("span", { className: "sb-kind-tag", children: questionTypeLabel(q) })
+          /* @__PURE__ */ jsx13("span", { className: "sb-kind-tag", children: questionTypeLabel(q) })
         ] }),
-        answered ? /* @__PURE__ */ jsx12("span", { className: "sb-verdict", "data-v": ok ? "supported" : "unsupported", children: ok ? "Correct" : "Missed" }) : null
+        answered ? /* @__PURE__ */ jsx13("span", { className: "sb-verdict", "data-v": ok ? "supported" : "unsupported", children: ok ? "Correct" : "Missed" }) : null
       ] }),
-      /* @__PURE__ */ jsx12(
+      /* @__PURE__ */ jsx13(
         "div",
         {
           style: {
@@ -7390,14 +8159,14 @@ function QuizView({ artifact, onOpenChunk }) {
           children: q.prompt
         }
       ),
-      opts.length > 0 ? /* @__PURE__ */ jsx12("div", { className: "sb-qz-options", style: { gridTemplateColumns: useGrid ? "repeat(2, minmax(0, 1fr))" : "1fr" }, children: opts.map((opt, oi) => {
+      opts.length > 0 ? /* @__PURE__ */ jsx13("div", { className: "sb-qz-options", style: { gridTemplateColumns: useGrid ? "repeat(2, minmax(0, 1fr))" : "1fr" }, children: opts.map((opt, oi) => {
         const isSelected = chosen === oi;
         const isRight = isCorrectChoice(q, oi);
         let state = "idle";
         if (answered && isRight) state = "correct";
         else if (answered && isSelected && !isRight) state = "wrong";
         else if (answered) state = "dim";
-        return /* @__PURE__ */ jsxs10(
+        return /* @__PURE__ */ jsxs11(
           "button",
           {
             type: "button",
@@ -7405,15 +8174,15 @@ function QuizView({ artifact, onOpenChunk }) {
             "data-state": state,
             onClick: () => setAnswers((prev) => ({ ...prev, [key]: oi })),
             children: [
-              /* @__PURE__ */ jsx12("span", { className: "sb-qz-keycap sb-mono", children: String.fromCharCode(65 + oi) }),
-              /* @__PURE__ */ jsx12("span", { style: { flex: 1, textAlign: "left", lineHeight: 1.48 }, children: opt }),
-              state === "correct" ? /* @__PURE__ */ jsx12(Icon, { name: "Check", size: 14, style: { color: "#10b981", flexShrink: 0 } }) : state === "wrong" ? /* @__PURE__ */ jsx12(Icon, { name: "X", size: 14, style: { color: "var(--sb-bad)", flexShrink: 0 } }) : null
+              /* @__PURE__ */ jsx13("span", { className: "sb-qz-keycap sb-mono", children: String.fromCharCode(65 + oi) }),
+              /* @__PURE__ */ jsx13("span", { style: { flex: 1, textAlign: "left", lineHeight: 1.48 }, children: opt }),
+              state === "correct" ? /* @__PURE__ */ jsx13(Icon, { name: "Check", size: 14, style: { color: "#10b981", flexShrink: 0 } }) : state === "wrong" ? /* @__PURE__ */ jsx13(Icon, { name: "X", size: 14, style: { color: "var(--sb-bad)", flexShrink: 0 } }) : null
             ]
           },
           oi
         );
-      }) }) : /* @__PURE__ */ jsxs10("div", { style: { display: "flex", gap: 8 }, children: [
-        /* @__PURE__ */ jsx12(
+      }) }) : /* @__PURE__ */ jsxs11("div", { style: { display: "flex", gap: 8 }, children: [
+        /* @__PURE__ */ jsx13(
           "input",
           {
             className: "sb-input",
@@ -7427,7 +8196,7 @@ function QuizView({ artifact, onOpenChunk }) {
             }
           }
         ),
-        /* @__PURE__ */ jsx12(
+        /* @__PURE__ */ jsx13(
           "button",
           {
             type: "button",
@@ -7438,21 +8207,21 @@ function QuizView({ artifact, onOpenChunk }) {
           }
         )
       ] }),
-      answered ? /* @__PURE__ */ jsxs10("div", { className: "sb-qz-explain", "data-ok": ok, children: [
-        /* @__PURE__ */ jsxs10("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }, children: [
-          /* @__PURE__ */ jsx12("span", { className: "sb-mono", style: { fontSize: 10.5, fontWeight: 700, letterSpacing: "0.06em", color: ok ? "#10b981" : "var(--sb-bad)" }, children: ok ? "VERIFIED EXPLANATION" : "CORRECTION & SOURCE" }),
-          (q.cites || []).length > 0 ? /* @__PURE__ */ jsx12("div", { style: { display: "flex", gap: 5, alignItems: "center" }, children: (q.cites || []).map((cid, cIdx) => /* @__PURE__ */ jsxs10("button", { type: "button", className: "sb-btn", style: { height: 24, fontSize: 11 }, onClick: () => onOpenChunk?.(cid), children: [
-            /* @__PURE__ */ jsx12(Icon, { name: "BookOpen", size: 11 }),
+      answered ? /* @__PURE__ */ jsxs11("div", { className: "sb-qz-explain", "data-ok": ok, children: [
+        /* @__PURE__ */ jsxs11("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }, children: [
+          /* @__PURE__ */ jsx13("span", { className: "sb-mono", style: { fontSize: 10.5, fontWeight: 700, letterSpacing: "0.06em", color: ok ? "#10b981" : "var(--sb-bad)" }, children: ok ? "VERIFIED EXPLANATION" : "CORRECTION & SOURCE" }),
+          (q.cites || []).length > 0 ? /* @__PURE__ */ jsx13("div", { style: { display: "flex", gap: 5, alignItems: "center" }, children: (q.cites || []).map((cid, cIdx) => /* @__PURE__ */ jsxs11("button", { type: "button", className: "sb-btn", style: { height: 24, fontSize: 11 }, onClick: () => onOpenChunk?.(cid), children: [
+            /* @__PURE__ */ jsx13(Icon, { name: "BookOpen", size: 11 }),
             " Passage [",
             cIdx + 1,
             "]"
           ] }, cid)) }) : null
         ] }),
-        /* @__PURE__ */ jsx12("div", { style: { fontSize: 12.5, lineHeight: 1.55, color: "var(--ui-text-primary)" }, children: q.explanation || `Expected answer: ${String(q.answer)}` })
+        /* @__PURE__ */ jsx13("div", { style: { fontSize: 12.5, lineHeight: 1.55, color: "var(--ui-text-primary)" }, children: q.explanation || `Expected answer: ${String(q.answer)}` })
       ] }) : null
     ] }, key);
   }
-  return /* @__PURE__ */ jsxs10(
+  return /* @__PURE__ */ jsxs11(
     "div",
     {
       style: { display: "flex", flexDirection: "column", gap: 12 },
@@ -7474,8 +8243,8 @@ function QuizView({ artifact, onOpenChunk }) {
         if (e.key === "ArrowLeft") setCursor((c) => Math.max(0, c - 1));
       },
       children: [
-        /* @__PURE__ */ jsxs10("div", { className: "sb-qz-hero", children: [
-          /* @__PURE__ */ jsx12(
+        /* @__PURE__ */ jsxs11("div", { className: "sb-qz-hero", children: [
+          /* @__PURE__ */ jsx13(
             DitherCanvas,
             {
               variant: "mesh",
@@ -7488,10 +8257,10 @@ function QuizView({ artifact, onOpenChunk }) {
               style: { position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }
             }
           ),
-          /* @__PURE__ */ jsxs10("div", { style: { position: "relative", display: "flex", alignItems: "center", gap: 16, flex: 1, minWidth: 0 }, children: [
-            /* @__PURE__ */ jsxs10("svg", { width: "62", height: "62", viewBox: "0 0 62 62", style: { flexShrink: 0 }, "aria-hidden": "true", children: [
-              /* @__PURE__ */ jsx12("circle", { cx: "31", cy: "31", r: ringR, fill: "none", stroke: "var(--ui-stroke-tertiary)", strokeWidth: "5.5" }),
-              /* @__PURE__ */ jsx12(
+          /* @__PURE__ */ jsxs11("div", { style: { position: "relative", display: "flex", alignItems: "center", gap: 16, flex: 1, minWidth: 0 }, children: [
+            /* @__PURE__ */ jsxs11("svg", { width: "62", height: "62", viewBox: "0 0 62 62", style: { flexShrink: 0 }, "aria-hidden": "true", children: [
+              /* @__PURE__ */ jsx13("circle", { cx: "31", cy: "31", r: ringR, fill: "none", stroke: "var(--ui-stroke-tertiary)", strokeWidth: "5.5" }),
+              /* @__PURE__ */ jsx13(
                 "circle",
                 {
                   cx: "31",
@@ -7505,44 +8274,44 @@ function QuizView({ artifact, onOpenChunk }) {
                   transform: "rotate(-90 31 31)"
                 }
               ),
-              /* @__PURE__ */ jsxs10("text", { x: "31", y: "35", textAnchor: "middle", fill: ringColor, fontSize: "13.5", fontWeight: "800", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: [
+              /* @__PURE__ */ jsxs11("text", { x: "31", y: "35", textAnchor: "middle", fill: ringColor, fontSize: "13.5", fontWeight: "800", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: [
                 accuracyPct,
                 "%"
               ] })
             ] }),
-            /* @__PURE__ */ jsxs10("div", { className: "sb-qz-stats", children: [
-              /* @__PURE__ */ jsxs10("div", { children: [
-                /* @__PURE__ */ jsx12("div", { className: "sb-dt-kpi-lbl", children: "Progress" }),
-                /* @__PURE__ */ jsxs10("div", { className: "sb-dt-kpi-val sb-mono", children: [
+            /* @__PURE__ */ jsxs11("div", { className: "sb-qz-stats", children: [
+              /* @__PURE__ */ jsxs11("div", { children: [
+                /* @__PURE__ */ jsx13("div", { className: "sb-dt-kpi-lbl", children: "Progress" }),
+                /* @__PURE__ */ jsxs11("div", { className: "sb-dt-kpi-val sb-mono", children: [
                   answeredCount,
                   " / ",
                   questions.length
                 ] })
               ] }),
-              /* @__PURE__ */ jsxs10("div", { children: [
-                /* @__PURE__ */ jsx12("div", { className: "sb-dt-kpi-lbl", children: "Correct" }),
-                /* @__PURE__ */ jsx12("div", { className: "sb-dt-kpi-val sb-mono", style: { color: "#10b981" }, children: correctCount })
+              /* @__PURE__ */ jsxs11("div", { children: [
+                /* @__PURE__ */ jsx13("div", { className: "sb-dt-kpi-lbl", children: "Correct" }),
+                /* @__PURE__ */ jsx13("div", { className: "sb-dt-kpi-val sb-mono", style: { color: "#10b981" }, children: correctCount })
               ] }),
-              /* @__PURE__ */ jsxs10("div", { children: [
-                /* @__PURE__ */ jsx12("div", { className: "sb-dt-kpi-lbl", children: "Streak" }),
-                /* @__PURE__ */ jsx12("div", { className: "sb-dt-kpi-val sb-mono", style: { color: "var(--ui-accent)" }, children: streak })
+              /* @__PURE__ */ jsxs11("div", { children: [
+                /* @__PURE__ */ jsx13("div", { className: "sb-dt-kpi-lbl", children: "Streak" }),
+                /* @__PURE__ */ jsx13("div", { className: "sb-dt-kpi-val sb-mono", style: { color: "var(--ui-accent)" }, children: streak })
               ] }),
-              /* @__PURE__ */ jsxs10("div", { children: [
-                /* @__PURE__ */ jsx12("div", { className: "sb-dt-kpi-lbl", children: "Missed" }),
-                /* @__PURE__ */ jsx12("div", { className: "sb-dt-kpi-val sb-mono", style: { color: missedCount > 0 ? "var(--sb-bad)" : "var(--ui-text-secondary)" }, children: missedCount })
+              /* @__PURE__ */ jsxs11("div", { children: [
+                /* @__PURE__ */ jsx13("div", { className: "sb-dt-kpi-lbl", children: "Missed" }),
+                /* @__PURE__ */ jsx13("div", { className: "sb-dt-kpi-val sb-mono", style: { color: missedCount > 0 ? "var(--sb-bad)" : "var(--ui-text-secondary)" }, children: missedCount })
               ] })
             ] })
           ] }),
-          /* @__PURE__ */ jsxs10("div", { style: { position: "relative", display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }, children: [
-            /* @__PURE__ */ jsxs10("div", { className: "sb-seg", role: "group", "aria-label": "Quiz mode", children: [
-              /* @__PURE__ */ jsx12("button", { type: "button", className: "sb-seg-btn", "data-active": viewMode === "focus", onClick: () => setViewMode("focus"), children: "Focus" }),
-              /* @__PURE__ */ jsxs10("button", { type: "button", className: "sb-seg-btn", "data-active": viewMode === "all", onClick: () => setViewMode("all"), children: [
+          /* @__PURE__ */ jsxs11("div", { style: { position: "relative", display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }, children: [
+            /* @__PURE__ */ jsxs11("div", { className: "sb-seg", role: "group", "aria-label": "Quiz mode", children: [
+              /* @__PURE__ */ jsx13("button", { type: "button", className: "sb-seg-btn", "data-active": viewMode === "focus", onClick: () => setViewMode("focus"), children: "Focus" }),
+              /* @__PURE__ */ jsxs11("button", { type: "button", className: "sb-seg-btn", "data-active": viewMode === "all", onClick: () => setViewMode("all"), children: [
                 "All (",
                 questions.length,
                 ")"
               ] })
             ] }),
-            /* @__PURE__ */ jsxs10(
+            /* @__PURE__ */ jsxs11(
               "button",
               {
                 type: "button",
@@ -7560,7 +8329,7 @@ function QuizView({ artifact, onOpenChunk }) {
                 ]
               }
             ),
-            /* @__PURE__ */ jsxs10(
+            /* @__PURE__ */ jsxs11(
               "button",
               {
                 type: "button",
@@ -7571,24 +8340,24 @@ function QuizView({ artifact, onOpenChunk }) {
                   setCursor(0);
                 },
                 children: [
-                  /* @__PURE__ */ jsx12(Icon, { name: "RotateCcw", size: 12 }),
+                  /* @__PURE__ */ jsx13(Icon, { name: "RotateCcw", size: 12 }),
                   " Reset"
                 ]
               }
             ),
-            /* @__PURE__ */ jsxs10("button", { type: "button", className: "sb-btn", onClick: downloadKey, children: [
-              /* @__PURE__ */ jsx12(Icon, { name: "Download", size: 12 }),
+            /* @__PURE__ */ jsxs11("button", { type: "button", className: "sb-btn", onClick: downloadKey, children: [
+              /* @__PURE__ */ jsx13(Icon, { name: "Download", size: 12 }),
               " Key .md"
             ] })
           ] })
         ] }),
-        /* @__PURE__ */ jsxs10("div", { className: "sb-qz-stepper", children: [
+        /* @__PURE__ */ jsxs11("div", { className: "sb-qz-stepper", children: [
           questions.map((q, idx) => {
             const k = q.id || idx;
             const ans = answers[k];
             const st = ans === void 0 ? "idle" : isCorrectChoice(q, ans) ? "correct" : "wrong";
             const isCur = viewMode === "focus" && activeEntry?.idx === idx;
-            return /* @__PURE__ */ jsx12(
+            return /* @__PURE__ */ jsx13(
               "button",
               {
                 type: "button",
@@ -7606,12 +8375,12 @@ function QuizView({ artifact, onOpenChunk }) {
               k
             );
           }),
-          viewMode === "focus" ? /* @__PURE__ */ jsx12("span", { style: { marginLeft: "auto", fontSize: 11, color: "var(--ui-text-tertiary)" }, children: "Keys: A-D to answer \xB7 Left/Right to navigate" }) : null
+          viewMode === "focus" ? /* @__PURE__ */ jsx13("span", { style: { marginLeft: "auto", fontSize: 11, color: "var(--ui-text-tertiary)" }, children: "Keys: A-D to answer \xB7 Left/Right to navigate" }) : null
         ] }),
-        allDone ? /* @__PURE__ */ jsxs10("div", { className: "sb-qz-complete", children: [
-          /* @__PURE__ */ jsxs10("div", { children: [
-            /* @__PURE__ */ jsx12("div", { className: "sb-mono", style: { fontSize: 10.5, fontWeight: 700, letterSpacing: "0.07em", color: "#10b981" }, children: "QUIZ COMPLETE" }),
-            /* @__PURE__ */ jsxs10("div", { style: { fontSize: 15, fontWeight: 700, color: "var(--ui-text-primary)", marginTop: 2 }, children: [
+        allDone ? /* @__PURE__ */ jsxs11("div", { className: "sb-qz-complete", children: [
+          /* @__PURE__ */ jsxs11("div", { children: [
+            /* @__PURE__ */ jsx13("div", { className: "sb-mono", style: { fontSize: 10.5, fontWeight: 700, letterSpacing: "0.07em", color: "#10b981" }, children: "QUIZ COMPLETE" }),
+            /* @__PURE__ */ jsxs11("div", { style: { fontSize: 15, fontWeight: 700, color: "var(--ui-text-primary)", marginTop: 2 }, children: [
               "Scored ",
               correctCount,
               " / ",
@@ -7621,8 +8390,8 @@ function QuizView({ artifact, onOpenChunk }) {
               "%)"
             ] })
           ] }),
-          /* @__PURE__ */ jsxs10("div", { style: { display: "flex", gap: 6 }, children: [
-            missedCount > 0 ? /* @__PURE__ */ jsxs10(
+          /* @__PURE__ */ jsxs11("div", { style: { display: "flex", gap: 6 }, children: [
+            missedCount > 0 ? /* @__PURE__ */ jsxs11(
               "button",
               {
                 type: "button",
@@ -7644,16 +8413,16 @@ function QuizView({ artifact, onOpenChunk }) {
                 ]
               }
             ) : null,
-            /* @__PURE__ */ jsxs10("button", { type: "button", className: "sb-btn", onClick: downloadKey, children: [
-              /* @__PURE__ */ jsx12(Icon, { name: "Download", size: 12 }),
+            /* @__PURE__ */ jsxs11("button", { type: "button", className: "sb-btn", onClick: downloadKey, children: [
+              /* @__PURE__ */ jsx13(Icon, { name: "Download", size: 12 }),
               " Export Answer Key"
             ] })
           ] })
         ] }) : null,
-        viewMode === "focus" && activeEntry ? /* @__PURE__ */ jsxs10(Fragment6, { children: [
+        viewMode === "focus" && activeEntry ? /* @__PURE__ */ jsxs11(Fragment7, { children: [
           renderQuestionCard(activeEntry.q, activeEntry.idx, true),
-          /* @__PURE__ */ jsxs10("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }, children: [
-            /* @__PURE__ */ jsxs10(
+          /* @__PURE__ */ jsxs11("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }, children: [
+            /* @__PURE__ */ jsxs11(
               "button",
               {
                 type: "button",
@@ -7661,17 +8430,17 @@ function QuizView({ artifact, onOpenChunk }) {
                 disabled: cursor <= 0,
                 onClick: () => setCursor((c) => Math.max(0, c - 1)),
                 children: [
-                  /* @__PURE__ */ jsx12(Icon, { name: "ChevronLeft", size: 13 }),
+                  /* @__PURE__ */ jsx13(Icon, { name: "ChevronLeft", size: 13 }),
                   " Previous"
                 ]
               }
             ),
-            /* @__PURE__ */ jsxs10("span", { className: "sb-mono", style: { fontSize: 11.5, color: "var(--ui-text-tertiary)" }, children: [
+            /* @__PURE__ */ jsxs11("span", { className: "sb-mono", style: { fontSize: 11.5, color: "var(--ui-text-tertiary)" }, children: [
               cursor + 1,
               " / ",
               visibleList.length
             ] }),
-            /* @__PURE__ */ jsxs10(
+            /* @__PURE__ */ jsxs11(
               "button",
               {
                 type: "button",
@@ -7680,51 +8449,92 @@ function QuizView({ artifact, onOpenChunk }) {
                 onClick: () => setCursor((c) => Math.min(visibleList.length - 1, c + 1)),
                 children: [
                   "Next question ",
-                  /* @__PURE__ */ jsx12(Icon, { name: "ChevronRight", size: 13 })
+                  /* @__PURE__ */ jsx13(Icon, { name: "ChevronRight", size: 13 })
                 ]
               }
             )
           ] })
-        ] }) : /* @__PURE__ */ jsx12("div", { style: { display: "flex", flexDirection: "column", gap: 10 }, children: visibleList.map(({ q, idx }) => renderQuestionCard(q, idx, false)) })
+        ] }) : /* @__PURE__ */ jsx13("div", { style: { display: "flex", flexDirection: "column", gap: 10 }, children: visibleList.map(({ q, idx }) => renderQuestionCard(q, idx, false)) })
       ]
     }
   );
 }
 
 // desktop-src/components/renderers/MindMapView.jsx
-import { useMemo, useRef as useRef6, useState as useState8 } from "react";
-import { jsx as jsx13, jsxs as jsxs11 } from "react/jsx-runtime";
+import { useCallback, useEffect as useEffect10, useMemo, useRef as useRef6, useState as useState9 } from "react";
+import { jsx as jsx14, jsxs as jsxs12 } from "react/jsx-runtime";
 var BRANCH_COLORS = ["#3b82f6", "#10b981", "#38bdf8", "#f59e0b", "#f43f5e", "#8b5cf6"];
-function clipNode(label, maxChars = 25) {
-  const s = String(label || "").trim();
-  if (s.length <= maxChars) return s;
-  return `${s.slice(0, maxChars - 1).trimEnd().replace(/[.,;:\-]+$/, "")}...`;
+var NODE_W = 224;
+function wrapLabel(label, maxChars = 25, maxLines = 3) {
+  const words = String(label || "Node").trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return ["Node"];
+  const lines = [];
+  let cur = "";
+  let used = 0;
+  for (let i = 0; i < words.length; i += 1) {
+    const w = words[i];
+    if (!cur) {
+      cur = w;
+      used = i + 1;
+    } else if (cur.length + 1 + w.length <= maxChars) {
+      cur += ` ${w}`;
+      used = i + 1;
+    } else {
+      lines.push(cur);
+      cur = w;
+      used = i + 1;
+      if (lines.length >= maxLines - 1) {
+        for (let j = i + 1; j < words.length; j += 1) {
+          if (cur.length + 1 + words[j].length <= maxChars - 3) {
+            cur += ` ${words[j]}`;
+            used = j + 1;
+          } else {
+            break;
+          }
+        }
+        break;
+      }
+    }
+  }
+  if (cur && lines.length < maxLines) {
+    lines.push(used < words.length ? `${cur.replace(/[.,;:\-]+$/, "")}...` : cur);
+  }
+  return lines.length ? lines : ["Node"];
 }
 function layoutTree(root, collapsed) {
   const nodes = [];
   const edges = [];
-  let leafY = 0;
-  const xStep = 232;
-  const yStep = 56;
+  const parentMap = /* @__PURE__ */ new Map();
+  let cursorY = 44;
+  const xStep = 268;
+  const gapY = 16;
   function walk(node, depth, parentId, branchIdx) {
-    const id = node.id || `${depth}-${nodes.length}`;
+    const id = String(node.id || `${depth}-${nodes.length}`);
+    const lines = wrapLabel(node.label || "Node", 24, 3);
+    const height = Math.max(42, 22 + lines.length * 16);
     const kids = !collapsed[id] && Array.isArray(node.children) ? node.children : [];
     const item = {
       id,
+      parentId,
       label: String(node.label || "Node"),
+      lines,
+      height,
       summary: String(node.summary || ""),
-      cites: node.cites || [],
+      keyPoints: Array.isArray(node.key_points) ? node.key_points : [],
+      cites: Array.isArray(node.cites) ? node.cites : [],
       depth,
       branchIdx,
       color: depth === 0 ? "var(--ui-accent)" : BRANCH_COLORS[branchIdx % BRANCH_COLORS.length],
       hasChildren: Array.isArray(node.children) && node.children.length > 0,
+      childCount: Array.isArray(node.children) ? node.children.length : 0,
       collapsed: Boolean(collapsed[id]),
-      x: 34 + depth * xStep,
+      x: 36 + depth * xStep,
       y: 0
     };
+    if (parentId) parentMap.set(id, parentId);
     if (!kids.length) {
-      item.y = 48 + leafY * yStep;
-      leafY += 1;
+      item.y = cursorY + height / 2;
+      cursorY += height + gapY;
       nodes.push(item);
     } else {
       const childPositions = kids.map((k, kIdx) => walk(k, depth + 1, id, depth === 0 ? kIdx : branchIdx));
@@ -7738,25 +8548,130 @@ function layoutTree(root, collapsed) {
   }
   if (root) walk(root, 0, null, 0);
   const byId = new Map(nodes.map((n) => [n.id, n]));
-  const maxX = Math.max(720, ...nodes.map((n) => n.x + 226));
-  const maxY = Math.max(380, ...nodes.map((n) => n.y + 54));
-  return { nodes, edges, byId, width: maxX, height: maxY };
+  const maxX = Math.max(760, ...nodes.map((n) => n.x + NODE_W + 64));
+  const maxY = Math.max(400, ...nodes.map((n) => n.y + n.height / 2 + 52));
+  return { nodes, edges, byId, parentMap, width: maxX, height: maxY };
 }
-function MindMapView({ artifact, onOpenChunk }) {
+function MindMapView({
+  ctx,
+  nbId,
+  artifact,
+  expanded,
+  onToggleExpand,
+  onOpenChunk,
+  onArtifactUpdated,
+  onAskChat,
+  onSaveNote
+}) {
   const root = artifact?.spec?.root;
-  const [zoom, setZoom] = useState8(1);
-  const [pan, setPan] = useState8({ x: 0, y: 0 });
-  const [dragging, setDragging] = useState8(null);
-  const [collapsed, setCollapsed] = useState8({});
-  const [selected, setSelected] = useState8(null);
-  const [exportingPng, setExportingPng] = useState8(false);
+  const specLinks = Array.isArray(artifact?.spec?.links) ? artifact.spec.links : [];
+  const [zoom, setZoom] = useState9(1);
+  const [pan, setPan] = useState9({ x: 20, y: 20 });
+  const [dragging, setDragging] = useState9(null);
+  const [collapsed, setCollapsed] = useState9({});
+  const [selected, setSelected] = useState9(null);
+  const [showLinks, setShowLinks] = useState9(true);
+  const [nodeQuery, setNodeQuery] = useState9("");
+  const [matchCursor, setMatchCursor] = useState9(0);
+  const [expandPrompt, setExpandPrompt] = useState9("");
+  const [expanding, setExpanding] = useState9(false);
+  const [exportingPng, setExportingPng] = useState9(false);
+  const stageRef = useRef6(null);
   const svgRef = useRef6(null);
+  const cancelPollRef = useRef6(null);
+  const fittedKeyRef = useRef6("");
   const graph = useMemo(() => layoutTree(root, collapsed), [root, collapsed]);
   const uid = String(artifact?.id || "map").replace(/[^a-zA-Z0-9_-]/g, "");
   const titleId = `sb-mm-title-${uid}`;
   const descId = `sb-mm-desc-${uid}`;
+  const visibleLinks = useMemo(
+    () => specLinks.filter((lk) => graph.byId.has(String(lk.from)) && graph.byId.has(String(lk.to))),
+    [specLinks, graph.byId]
+  );
+  const matchedNodes = useMemo(() => {
+    const q = nodeQuery.trim().toLowerCase();
+    if (!q) return [];
+    return graph.nodes.filter(
+      (n) => n.label.toLowerCase().includes(q) || n.summary.toLowerCase().includes(q) || n.keyPoints.some((kp) => String(kp).toLowerCase().includes(q))
+    );
+  }, [nodeQuery, graph.nodes]);
+  const matchedIds = useMemo(() => new Set(matchedNodes.map((n) => n.id)), [matchedNodes]);
+  const fitToView = useCallback(() => {
+    const stage = stageRef.current;
+    if (!stage || !graph.width || !graph.height) return;
+    const sw = Math.max(260, stage.clientWidth || 640);
+    const sh = Math.max(220, stage.clientHeight || 420);
+    const targetZoom = Math.max(0.22, Math.min(1.05, Math.min((sw - 36) / graph.width, (sh - 36) / graph.height)));
+    const z = Number(targetZoom.toFixed(2));
+    const px = Math.round((sw - graph.width * z) / 2);
+    const py = Math.round((sh - graph.height * z) / 2);
+    setZoom(z);
+    setPan({ x: px, y: Math.max(12, py) });
+  }, [graph.width, graph.height]);
+  const centerOnNode = useCallback((node, targetZoom = null) => {
+    const stage = stageRef.current;
+    if (!stage || !node) return;
+    const sw = Math.max(260, stage.clientWidth || 640);
+    const sh = Math.max(220, stage.clientHeight || 420);
+    const nextZ = targetZoom != null ? targetZoom : Math.max(zoom, 1.05);
+    setZoom(nextZ);
+    setPan({
+      x: Math.round(sw / 2 - (node.x + NODE_W / 2) * nextZ),
+      y: Math.round(sh / 2 - node.y * nextZ)
+    });
+  }, [zoom]);
+  useEffect10(() => {
+    return () => cancelPollRef.current?.();
+  }, []);
+  useEffect10(() => {
+    setCollapsed({});
+    setSelected(null);
+    setNodeQuery("");
+    setMatchCursor(0);
+    fittedKeyRef.current = "";
+  }, [artifact?.id]);
+  useEffect10(() => {
+    if (!artifact?.id || fittedKeyRef.current === `${artifact.id}:${expanded ? "exp" : "dock"}`) return;
+    fittedKeyRef.current = `${artifact.id}:${expanded ? "exp" : "dock"}`;
+    fitToView();
+  }, [artifact?.id, expanded, fitToView]);
+  useEffect10(() => {
+    const el = stageRef.current;
+    if (!el) return void 0;
+    const onWheel = (e) => {
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const factor = e.deltaY < 0 ? 1.12 : 0.89;
+      setZoom((prevZ) => {
+        const nextZ = Math.max(0.15, Math.min(4, Number((prevZ * factor).toFixed(3))));
+        const ratio = nextZ / prevZ;
+        setPan((prevPan) => ({
+          x: Math.round(mx - (mx - prevPan.x) * ratio),
+          y: Math.round(my - (my - prevPan.y) * ratio)
+        }));
+        return nextZ;
+      });
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
   if (!root) {
-    return /* @__PURE__ */ jsx13("div", { className: "sb-empty", children: "No mind map structure available." });
+    return /* @__PURE__ */ jsx14("div", { className: "sb-empty", children: "No mind map structure available." });
+  }
+  const activeNode = selected ? graph.byId.get(selected) || graph.nodes.find((n) => n.depth === 0) : graph.nodes.find((n) => n.depth === 0);
+  const hasCollapsed = Object.values(collapsed).some(Boolean);
+  const breadcrumb = [];
+  if (activeNode) {
+    let cur = activeNode;
+    let guard = 0;
+    while (cur && guard < 12) {
+      breadcrumb.unshift(cur);
+      const pid = graph.parentMap.get(cur.id);
+      cur = pid ? graph.byId.get(pid) : null;
+      guard += 1;
+    }
   }
   async function handleCopySvg() {
     const svgText = bakeSvgVariables(svgRef.current);
@@ -7789,51 +8704,224 @@ function MindMapView({ artifact, onOpenChunk }) {
 <opml version="2.0"><head><title>${esc(artifact?.spec?.title || "Mind Map")}</title></head><body>${walk(root)}</body></opml>`;
     downloadTextFile(`${artifact.id || "mindmap"}.opml`, xml, "text/xml;charset=utf-8");
   }
-  const activeNode = selected ? graph.byId.get(selected) : graph.nodes.find((n) => n.depth === 0);
-  const hasCollapsed = Object.values(collapsed).some(Boolean);
-  return /* @__PURE__ */ jsxs11("div", { style: { display: "flex", flexDirection: "column", gap: 10 }, children: [
-    /* @__PURE__ */ jsxs11("div", { className: "sb-inf-toolbar", children: [
-      /* @__PURE__ */ jsxs11("div", { style: { display: "flex", gap: 4, alignItems: "center" }, children: [
-        /* @__PURE__ */ jsx13("button", { type: "button", className: "sb-btn sb-btn-icon", title: "Zoom out", onClick: () => setZoom((z) => Math.max(0.45, Number((z - 0.15).toFixed(2)))), children: /* @__PURE__ */ jsx13(Icon, { name: "Minus", size: 13 }) }),
-        /* @__PURE__ */ jsx13("button", { type: "button", className: "sb-btn", onClick: () => {
-          setZoom(1);
-          setPan({ x: 0, y: 0 });
-        }, children: /* @__PURE__ */ jsxs11("span", { className: "sb-mono", children: [
-          Math.round(zoom * 100),
-          "%"
-        ] }) }),
-        /* @__PURE__ */ jsx13("button", { type: "button", className: "sb-btn sb-btn-icon", title: "Zoom in", onClick: () => setZoom((z) => Math.min(2, Number((z + 0.15).toFixed(2)))), children: /* @__PURE__ */ jsx13(Icon, { name: "Plus", size: 13 }) }),
-        hasCollapsed ? /* @__PURE__ */ jsx13("button", { type: "button", className: "sb-btn", onClick: () => setCollapsed({}), children: "Expand all" }) : null,
-        /* @__PURE__ */ jsxs11("span", { className: "sb-mono", style: { fontSize: 11, color: "var(--ui-text-tertiary)", marginLeft: 4 }, children: [
+  async function handleExpandBranch() {
+    if (!nbId || !artifact?.id || !activeNode || expanding) return;
+    setExpanding(true);
+    try {
+      const { job } = await api(
+        `/notebooks/${encodeURIComponent(nbId)}/artifacts/${encodeURIComponent(artifact.id)}/mindmap/expand`,
+        {
+          method: "POST",
+          body: { node_id: activeNode.id, prompt: expandPrompt.trim() }
+        }
+      );
+      cancelPollRef.current?.();
+      cancelPollRef.current = pollJob(
+        ctx,
+        job,
+        () => {
+        },
+        (updated) => {
+          setExpanding(false);
+          setExpandPrompt("");
+          setCollapsed((prev) => ({ ...prev, [activeNode.id]: false }));
+          if (updated) onArtifactUpdated?.(updated);
+          sdk.host?.notify?.({
+            kind: "success",
+            title: "SourceBook",
+            message: `Expanded '${activeNode.label}' from notebook sources.`
+          });
+        },
+        (err) => {
+          setExpanding(false);
+          sdk.host?.notify?.({ kind: "error", title: "SourceBook", message: err.message || "Could not expand branch." });
+        }
+      );
+    } catch (err) {
+      setExpanding(false);
+      sdk.host?.notify?.({ kind: "error", title: "SourceBook", message: err.message || "Could not expand branch." });
+    }
+  }
+  function jumpToMatch(delta) {
+    if (!matchedNodes.length) return;
+    const idx = (matchCursor + delta + matchedNodes.length) % matchedNodes.length;
+    setMatchCursor(idx);
+    const target = matchedNodes[idx];
+    setSelected(target.id);
+    centerOnNode(target, Math.max(zoom, 1));
+  }
+  function handleSaveActiveBranch() {
+    if (!activeNode || !onSaveNote) return;
+    const kids = (function findRaw(node) {
+      if (!node) return null;
+      if (String(node.id) === activeNode.id) return node;
+      for (const ch of node.children || []) {
+        const hit = findRaw(ch);
+        if (hit) return hit;
+      }
+      return null;
+    })(root);
+    const lines = [`# ${activeNode.label}`, ""];
+    if (activeNode.summary) lines.push(activeNode.summary, "");
+    if (activeNode.keyPoints.length) {
+      lines.push("## Key Points", "");
+      activeNode.keyPoints.forEach((kp) => lines.push(`- ${kp}`));
+      lines.push("");
+    }
+    if (kids?.children?.length) {
+      lines.push("## Sub-topics", "");
+      kids.children.forEach((ch) => {
+        lines.push(`- **${ch.label}**${ch.summary ? `: ${ch.summary}` : ""}`);
+      });
+    }
+    onSaveNote({
+      title: `Mind Map: ${activeNode.label}`,
+      markdown: lines.join("\n").trim(),
+      citations: activeNode.cites || []
+    });
+  }
+  return /* @__PURE__ */ jsxs12("div", { style: { display: "flex", flexDirection: "column", gap: 10 }, children: [
+    /* @__PURE__ */ jsxs12("div", { className: "sb-inf-toolbar", children: [
+      /* @__PURE__ */ jsxs12("div", { style: { display: "flex", gap: 4, alignItems: "center", flexWrap: "wrap" }, children: [
+        /* @__PURE__ */ jsx14(
+          "button",
+          {
+            type: "button",
+            className: "sb-btn sb-btn-icon",
+            title: "Zoom out",
+            onClick: () => setZoom((z) => Math.max(0.15, Number((z / 1.18).toFixed(2)))),
+            children: /* @__PURE__ */ jsx14(Icon, { name: "Minus", size: 13 })
+          }
+        ),
+        /* @__PURE__ */ jsx14(
+          "button",
+          {
+            type: "button",
+            className: "sb-btn",
+            title: "Reset to 100% readable size",
+            onClick: () => {
+              if (activeNode) centerOnNode(activeNode, 1);
+              else {
+                setZoom(1);
+                setPan({ x: 24, y: 24 });
+              }
+            },
+            children: /* @__PURE__ */ jsxs12("span", { className: "sb-mono", children: [
+              Math.round(zoom * 100),
+              "%"
+            ] })
+          }
+        ),
+        /* @__PURE__ */ jsx14(
+          "button",
+          {
+            type: "button",
+            className: "sb-btn sb-btn-icon",
+            title: "Zoom in",
+            onClick: () => setZoom((z) => Math.min(4, Number((z * 1.18).toFixed(2)))),
+            children: /* @__PURE__ */ jsx14(Icon, { name: "Plus", size: 13 })
+          }
+        ),
+        /* @__PURE__ */ jsx14("button", { type: "button", className: "sb-btn", title: "Fit entire map in viewport", onClick: fitToView, children: "Fit" }),
+        visibleLinks.length > 0 ? /* @__PURE__ */ jsxs12(
+          "button",
+          {
+            type: "button",
+            className: "sb-btn",
+            "data-active": showLinks,
+            onClick: () => setShowLinks((v) => !v),
+            title: "Toggle cross-branch relationship connections",
+            children: [
+              /* @__PURE__ */ jsx14(Icon, { name: "Link", size: 12 }),
+              " Links (",
+              visibleLinks.length,
+              ")"
+            ]
+          }
+        ) : null,
+        hasCollapsed ? /* @__PURE__ */ jsx14("button", { type: "button", className: "sb-btn", onClick: () => setCollapsed({}), children: "Expand all" }) : null,
+        onToggleExpand && !expanded ? /* @__PURE__ */ jsxs12(
+          "button",
+          {
+            type: "button",
+            className: "sb-btn",
+            onClick: onToggleExpand,
+            title: "Open Mind Map in full workspace canvas",
+            children: [
+              /* @__PURE__ */ jsx14(Icon, { name: "Maximize2", size: 12 }),
+              " Full canvas"
+            ]
+          }
+        ) : null,
+        /* @__PURE__ */ jsxs12("span", { className: "sb-mono", style: { fontSize: 11, color: "var(--ui-text-tertiary)", marginLeft: 4 }, children: [
           graph.nodes.length,
           " nodes"
         ] })
       ] }),
-      /* @__PURE__ */ jsxs11("div", { style: { display: "flex", gap: 5, flexWrap: "wrap" }, children: [
-        /* @__PURE__ */ jsxs11("button", { type: "button", className: "sb-btn", onClick: handleCopySvg, children: [
-          /* @__PURE__ */ jsx13(Icon, { name: "Copy", size: 12 }),
-          " Copy SVG"
+      /* @__PURE__ */ jsxs12("div", { style: { display: "flex", gap: 5, flexWrap: "wrap", alignItems: "center" }, children: [
+        /* @__PURE__ */ jsxs12("div", { className: "sb-mm-search", children: [
+          /* @__PURE__ */ jsx14(Icon, { name: "Search", size: 11, style: { color: "var(--ui-text-tertiary)" } }),
+          /* @__PURE__ */ jsx14(
+            "input",
+            {
+              className: "sb-mm-search-input",
+              value: nodeQuery,
+              onChange: (e) => {
+                setNodeQuery(e.target.value);
+                setMatchCursor(0);
+              },
+              onKeyDown: (e) => {
+                if (e.key === "Enter" && matchedNodes.length) {
+                  e.preventDefault();
+                  jumpToMatch(e.shiftKey ? -1 : 1);
+                }
+              },
+              placeholder: "Find node...",
+              "aria-label": "Search mind map nodes"
+            }
+          ),
+          matchedNodes.length > 0 ? /* @__PURE__ */ jsxs12(
+            "button",
+            {
+              type: "button",
+              className: "sb-btn sb-btn-ghost",
+              style: { height: 20, padding: "0 5px", fontSize: 10.5 },
+              onClick: () => jumpToMatch(1),
+              title: "Jump to next matching node",
+              children: [
+                matchCursor + 1,
+                "/",
+                matchedNodes.length
+              ]
+            }
+          ) : null
         ] }),
-        /* @__PURE__ */ jsxs11("button", { type: "button", className: "sb-btn", onClick: handleDownloadSvg, children: [
-          /* @__PURE__ */ jsx13(Icon, { name: "Download", size: 12 }),
+        /* @__PURE__ */ jsxs12("button", { type: "button", className: "sb-btn", onClick: handleCopySvg, children: [
+          /* @__PURE__ */ jsx14(Icon, { name: "Copy", size: 12 }),
           " SVG"
         ] }),
-        /* @__PURE__ */ jsxs11("button", { type: "button", className: "sb-btn", onClick: handleDownloadOpml, title: "Export outline for XMind, MindNode, or FreeMind", children: [
-          /* @__PURE__ */ jsx13(Icon, { name: "Download", size: 12 }),
+        /* @__PURE__ */ jsxs12("button", { type: "button", className: "sb-btn", onClick: handleDownloadSvg, children: [
+          /* @__PURE__ */ jsx14(Icon, { name: "Download", size: 12 }),
+          " .svg"
+        ] }),
+        /* @__PURE__ */ jsxs12("button", { type: "button", className: "sb-btn", onClick: handleDownloadOpml, title: "Export outline for XMind, MindNode, or FreeMind", children: [
+          /* @__PURE__ */ jsx14(Icon, { name: "Download", size: 12 }),
           " OPML"
         ] }),
-        /* @__PURE__ */ jsxs11("button", { type: "button", className: "sb-btn sb-btn-primary", disabled: exportingPng, onClick: handleDownloadPng, children: [
-          /* @__PURE__ */ jsx13(Icon, { name: "ImageDown", size: 12 }),
+        /* @__PURE__ */ jsxs12("button", { type: "button", className: "sb-btn sb-btn-primary", disabled: exportingPng, onClick: handleDownloadPng, children: [
+          /* @__PURE__ */ jsx14(Icon, { name: "ImageDown", size: 12 }),
           " ",
           exportingPng ? "Exporting..." : "PNG"
         ] })
       ] })
     ] }),
-    /* @__PURE__ */ jsx13(
+    /* @__PURE__ */ jsxs12(
       "div",
       {
-        className: "sb-svg-stage",
-        style: { height: "clamp(240px, 46vh, 480px)", cursor: dragging ? "grabbing" : "grab", userSelect: "none" },
+        ref: stageRef,
+        className: "sb-svg-stage sb-mm-stage",
+        "data-expanded": Boolean(expanded),
+        style: { cursor: dragging ? "grabbing" : "grab", userSelect: "none" },
         onPointerDown: (e) => {
           if (e.target.closest("g[data-node]")) return;
           setDragging({ sx: e.clientX, sy: e.clientY, ox: pan.x, oy: pan.y });
@@ -7844,126 +8932,273 @@ function MindMapView({ artifact, onOpenChunk }) {
         },
         onPointerUp: () => setDragging(null),
         onPointerLeave: () => setDragging(null),
-        children: /* @__PURE__ */ jsxs11(
-          "svg",
-          {
-            ref: svgRef,
-            role: "img",
-            "aria-labelledby": `${titleId} ${descId}`,
-            width: "100%",
-            height: "100%",
-            viewBox: `0 0 ${graph.width} ${graph.height}`,
-            style: { display: "block", background: "var(--sb-bg)" },
-            children: [
-              /* @__PURE__ */ jsx13("title", { id: titleId, children: artifact?.spec?.title || "Concept Mind Map" }),
-              /* @__PURE__ */ jsxs11("desc", { id: descId, children: [
-                "Interactive hierarchical concept map with ",
-                graph.nodes.length,
-                " nodes grounded in notebook sources."
-              ] }),
-              /* @__PURE__ */ jsx13("defs", { children: /* @__PURE__ */ jsx13("pattern", { id: `sb-mm-dots-${uid}`, width: "16", height: "16", patternUnits: "userSpaceOnUse", children: /* @__PURE__ */ jsx13("circle", { cx: "2", cy: "2", r: "0.9", fill: "var(--ui-stroke-tertiary)" }) }) }),
-              /* @__PURE__ */ jsx13("rect", { x: "0", y: "0", width: graph.width, height: graph.height, fill: "var(--sb-bg)" }),
-              /* @__PURE__ */ jsx13("rect", { x: "0", y: "0", width: graph.width, height: graph.height, fill: `url(#sb-mm-dots-${uid})`, opacity: "0.65" }),
-              /* @__PURE__ */ jsxs11("g", { transform: `translate(${pan.x}, ${pan.y}) scale(${zoom})`, children: [
-                graph.edges.map((ed, i) => {
-                  const a = graph.byId.get(ed.from);
-                  const b = graph.byId.get(ed.to);
-                  if (!a || !b) return null;
-                  const sx = a.x + 194;
-                  const sy = a.y;
-                  const tx = b.x;
-                  const ty = b.y;
-                  const mx = (sx + tx) / 2;
-                  return /* @__PURE__ */ jsx13(
-                    "path",
-                    {
-                      d: `M ${sx} ${sy} C ${mx} ${sy}, ${mx} ${ty}, ${tx} ${ty}`,
-                      fill: "none",
-                      stroke: ed.color,
-                      strokeOpacity: "0.58",
-                      strokeWidth: a.depth === 0 ? "2" : "1.5"
-                    },
-                    i
-                  );
-                }),
-                graph.nodes.map((n) => {
-                  const isRoot = n.depth === 0;
-                  const isSel = activeNode && activeNode.id === n.id;
-                  const label = clipNode(n.label, 24);
-                  return /* @__PURE__ */ jsxs11(
-                    "g",
-                    {
-                      "data-node": n.id,
-                      transform: `translate(${n.x}, ${n.y - 19})`,
-                      style: { cursor: "pointer" },
-                      onClick: () => setSelected(n.id),
-                      onDoubleClick: () => {
-                        if (n.hasChildren) setCollapsed((prev) => ({ ...prev, [n.id]: !prev[n.id] }));
-                      },
-                      children: [
-                        /* @__PURE__ */ jsx13(
-                          "rect",
+        children: [
+          /* @__PURE__ */ jsx14(
+            "div",
+            {
+              className: "sb-mm-viewport",
+              style: {
+                width: graph.width,
+                height: graph.height,
+                transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+                transformOrigin: "0 0"
+              },
+              children: /* @__PURE__ */ jsxs12(
+                "svg",
+                {
+                  ref: svgRef,
+                  role: "img",
+                  "aria-labelledby": `${titleId} ${descId}`,
+                  width: graph.width,
+                  height: graph.height,
+                  viewBox: `0 0 ${graph.width} ${graph.height}`,
+                  style: { display: "block", background: "var(--sb-bg)" },
+                  children: [
+                    /* @__PURE__ */ jsx14("title", { id: titleId, children: artifact?.spec?.title || "Concept Mind Map" }),
+                    /* @__PURE__ */ jsxs12("desc", { id: descId, children: [
+                      "Interactive hierarchical concept map with ",
+                      graph.nodes.length,
+                      " nodes grounded in notebook sources."
+                    ] }),
+                    /* @__PURE__ */ jsx14("defs", { children: /* @__PURE__ */ jsx14("pattern", { id: `sb-mm-dots-${uid}`, width: "20", height: "20", patternUnits: "userSpaceOnUse", children: /* @__PURE__ */ jsx14("circle", { cx: "2", cy: "2", r: "1", fill: "var(--ui-stroke-tertiary)" }) }) }),
+                    /* @__PURE__ */ jsx14("rect", { x: "0", y: "0", width: graph.width, height: graph.height, fill: "var(--sb-bg)" }),
+                    /* @__PURE__ */ jsx14("rect", { x: "0", y: "0", width: graph.width, height: graph.height, fill: `url(#sb-mm-dots-${uid})`, opacity: "0.65" }),
+                    graph.edges.map((ed, i) => {
+                      const a = graph.byId.get(ed.from);
+                      const b = graph.byId.get(ed.to);
+                      if (!a || !b) return null;
+                      const sx = a.x + NODE_W;
+                      const sy = a.y;
+                      const tx = b.x;
+                      const ty = b.y;
+                      const mx = (sx + tx) / 2;
+                      const highlighted = activeNode && (activeNode.id === a.id || activeNode.id === b.id);
+                      return /* @__PURE__ */ jsx14(
+                        "path",
+                        {
+                          d: `M ${sx} ${sy} C ${mx} ${sy}, ${mx} ${ty}, ${tx} ${ty}`,
+                          fill: "none",
+                          stroke: ed.color,
+                          strokeOpacity: highlighted ? "0.92" : "0.52",
+                          strokeWidth: highlighted ? "2.4" : a.depth === 0 ? "2" : "1.5"
+                        },
+                        `e-${i}`
+                      );
+                    }),
+                    showLinks ? visibleLinks.map((lk, i) => {
+                      const a = graph.byId.get(String(lk.from));
+                      const b = graph.byId.get(String(lk.to));
+                      if (!a || !b) return null;
+                      const ax = a.x + NODE_W / 2;
+                      const ay = a.y;
+                      const bx = b.x + NODE_W / 2;
+                      const by = b.y;
+                      const cx = (ax + bx) / 2;
+                      const cy = Math.min(ay, by) - 64;
+                      const active = activeNode && (activeNode.id === a.id || activeNode.id === b.id);
+                      const lx = 0.25 * ax + 0.5 * cx + 0.25 * bx;
+                      const ly = 0.25 * ay + 0.5 * cy + 0.25 * by;
+                      return /* @__PURE__ */ jsxs12("g", { children: [
+                        /* @__PURE__ */ jsx14(
+                          "path",
                           {
-                            width: "194",
-                            height: "38",
-                            rx: "9",
-                            fill: isRoot ? "var(--sb-accent-soft)" : isSel ? n.color : "var(--sb-surface)",
-                            fillOpacity: isRoot ? "1" : isSel ? "0.16" : "1",
-                            stroke: isRoot || isSel ? n.color : "var(--ui-stroke-secondary)",
-                            strokeWidth: isRoot || isSel ? "1.8" : "1"
+                            d: `M ${ax} ${ay} Q ${cx} ${cy} ${bx} ${by}`,
+                            fill: "none",
+                            stroke: "var(--ui-accent)",
+                            strokeDasharray: "5 4",
+                            strokeOpacity: active ? "0.88" : "0.35",
+                            strokeWidth: active ? "1.8" : "1.2"
                           }
                         ),
-                        !isRoot ? /* @__PURE__ */ jsx13("rect", { x: "0", y: "7", width: "3", height: "24", rx: "1.5", fill: n.color }) : null,
-                        /* @__PURE__ */ jsx13(
-                          "text",
-                          {
-                            x: "13",
-                            y: "23",
-                            fill: "var(--ui-text-primary)",
-                            fontSize: "12",
-                            fontWeight: isRoot || n.depth === 1 ? "650" : "500",
-                            fontFamily: "system-ui, -apple-system, sans-serif",
-                            children: label
-                          }
-                        ),
-                        n.hasChildren ? /* @__PURE__ */ jsxs11(
-                          "g",
-                          {
-                            transform: "translate(194, 19)",
-                            onClick: (e) => {
-                              e.stopPropagation();
+                        active && lk.label ? /* @__PURE__ */ jsxs12("g", { transform: `translate(${lx}, ${ly})`, children: [
+                          /* @__PURE__ */ jsx14("rect", { x: "-54", y: "-10", width: "108", height: "20", rx: "10", fill: "var(--sb-surface)", stroke: "var(--ui-accent)", strokeWidth: "1" }),
+                          /* @__PURE__ */ jsx14("text", { textAnchor: "middle", y: "3.5", fontSize: "9.5", fill: "var(--ui-text-primary)", fontFamily: "system-ui, -apple-system, sans-serif", children: String(lk.label).slice(0, 20) })
+                        ] }) : null
+                      ] }, `lk-${i}`);
+                    }) : null,
+                    graph.nodes.map((n) => {
+                      const isRoot = n.depth === 0;
+                      const isSel = activeNode && activeNode.id === n.id;
+                      const isMatch = matchedIds.has(n.id);
+                      return /* @__PURE__ */ jsxs12(
+                        "g",
+                        {
+                          "data-node": n.id,
+                          transform: `translate(${n.x}, ${n.y - n.height / 2})`,
+                          style: { cursor: "pointer" },
+                          onClick: () => setSelected(n.id),
+                          onDoubleClick: () => {
+                            if (n.hasChildren) {
                               setCollapsed((prev) => ({ ...prev, [n.id]: !prev[n.id] }));
-                            },
-                            children: [
-                              /* @__PURE__ */ jsx13("circle", { r: "8.5", fill: "var(--sb-surface)", stroke: n.color, strokeWidth: "1.4" }),
-                              /* @__PURE__ */ jsx13("text", { textAnchor: "middle", y: "3.5", fill: n.color, fontSize: "11", fontWeight: "700", children: n.collapsed ? "+" : "-" })
-                            ]
-                          }
-                        ) : null
-                      ]
-                    },
-                    n.id
-                  );
-                })
-              ] })
+                            } else {
+                              centerOnNode(n, 1.15);
+                            }
+                          },
+                          children: [
+                            /* @__PURE__ */ jsx14(
+                              "rect",
+                              {
+                                width: NODE_W,
+                                height: n.height,
+                                rx: "10",
+                                fill: isRoot ? "var(--sb-accent-soft)" : isSel ? n.color : isMatch ? "var(--sb-accent-soft)" : "var(--sb-surface)",
+                                fillOpacity: isRoot ? "1" : isSel ? "0.18" : "1",
+                                stroke: isRoot || isSel || isMatch ? n.color : "var(--ui-stroke-secondary)",
+                                strokeWidth: isRoot || isSel || isMatch ? "2" : "1"
+                              }
+                            ),
+                            !isRoot ? /* @__PURE__ */ jsx14("rect", { x: "0", y: "7", width: "3.5", height: n.height - 14, rx: "1.75", fill: n.color }) : null,
+                            /* @__PURE__ */ jsx14(
+                              "text",
+                              {
+                                x: "14",
+                                y: "20",
+                                fill: "var(--ui-text-primary)",
+                                fontSize: "12.5",
+                                fontWeight: isRoot || n.depth === 1 ? "650" : "550",
+                                fontFamily: "system-ui, -apple-system, sans-serif",
+                                children: n.lines.map((line, lIdx) => /* @__PURE__ */ jsx14("tspan", { x: "14", dy: lIdx === 0 ? 0 : 16, children: line }, lIdx))
+                              }
+                            ),
+                            n.hasChildren ? /* @__PURE__ */ jsxs12(
+                              "g",
+                              {
+                                transform: `translate(${NODE_W}, ${n.height / 2})`,
+                                onClick: (e) => {
+                                  e.stopPropagation();
+                                  setCollapsed((prev) => ({ ...prev, [n.id]: !prev[n.id] }));
+                                },
+                                children: [
+                                  /* @__PURE__ */ jsx14("circle", { r: "9.5", fill: "var(--sb-surface)", stroke: n.color, strokeWidth: "1.4" }),
+                                  /* @__PURE__ */ jsx14("text", { textAnchor: "middle", y: "3.5", fill: n.color, fontSize: "11", fontWeight: "700", children: n.collapsed ? `+${n.childCount}` : "-" })
+                                ]
+                              }
+                            ) : null
+                          ]
+                        },
+                        n.id
+                      );
+                    })
+                  ]
+                }
+              )
+            }
+          ),
+          /* @__PURE__ */ jsx14("div", { className: "sb-mm-hud", children: /* @__PURE__ */ jsx14("span", { children: "Scroll to zoom \xB7 Drag to pan \xB7 Click node to inspect \xB7 Double-click to toggle" }) })
+        ]
+      }
+    ),
+    activeNode ? /* @__PURE__ */ jsxs12("div", { className: "sb-ledger-row sb-mm-inspector", style: { borderLeft: `3px solid ${activeNode.color}` }, children: [
+      /* @__PURE__ */ jsxs12("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8, flexWrap: "wrap" }, children: [
+        /* @__PURE__ */ jsxs12("div", { style: { minWidth: 0, flex: "1 1 240px" }, children: [
+          breadcrumb.length > 1 ? /* @__PURE__ */ jsx14("div", { style: { display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap", fontSize: 10.5, color: "var(--ui-text-tertiary)", marginBottom: 3 }, children: breadcrumb.map((b, i) => /* @__PURE__ */ jsxs12("span", { style: { display: "inline-flex", alignItems: "center", gap: 4 }, children: [
+            i > 0 ? /* @__PURE__ */ jsx14("span", { children: "/" }) : null,
+            /* @__PURE__ */ jsx14(
+              "button",
+              {
+                type: "button",
+                className: "sb-btn sb-btn-ghost",
+                style: { height: 18, padding: "0 4px", fontSize: 10.5 },
+                onClick: () => {
+                  setSelected(b.id);
+                  centerOnNode(b, Math.max(zoom, 1));
+                },
+                children: b.label
+              }
+            )
+          ] }, b.id)) }) : null,
+          /* @__PURE__ */ jsx14("strong", { style: { fontSize: 13.5 }, children: activeNode.label })
+        ] }),
+        /* @__PURE__ */ jsxs12("div", { style: { display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center" }, children: [
+          (activeNode.cites || []).map((cid, idx) => /* @__PURE__ */ jsx14("button", { type: "button", className: "sb-cite", onClick: () => onOpenChunk?.(cid), title: `Inspect ${cid}`, children: idx + 1 }, cid)),
+          /* @__PURE__ */ jsxs12(
+            "button",
+            {
+              type: "button",
+              className: "sb-btn",
+              style: { height: 24, padding: "0 7px", fontSize: 11 },
+              onClick: () => centerOnNode(activeNode, Math.max(zoom, 1.15)),
+              title: "Center and zoom on this node",
+              children: [
+                /* @__PURE__ */ jsx14(Icon, { name: "ZoomIn", size: 11 }),
+                " Focus"
+              ]
+            }
+          ),
+          onAskChat ? /* @__PURE__ */ jsxs12(
+            "button",
+            {
+              type: "button",
+              className: "sb-btn",
+              style: { height: 24, padding: "0 7px", fontSize: 11 },
+              onClick: () => onAskChat({
+                text: `Explain "${activeNode.label}" in depth with concrete details and citations from the sources.${activeNode.summary ? ` Context: ${activeNode.summary}` : ""}`,
+                mode: "deep_find",
+                autoSend: true
+              }),
+              children: [
+                /* @__PURE__ */ jsx14(Icon, { name: "MessageSquare", size: 11 }),
+                " Ask Chat"
+              ]
+            }
+          ) : null,
+          onSaveNote ? /* @__PURE__ */ jsxs12(
+            "button",
+            {
+              type: "button",
+              className: "sb-btn",
+              style: { height: 24, padding: "0 7px", fontSize: 11 },
+              onClick: handleSaveActiveBranch,
+              children: [
+                /* @__PURE__ */ jsx14(Icon, { name: "BookmarkPlus", size: 11 }),
+                " Save note"
+              ]
+            }
+          ) : null
+        ] })
+      ] }),
+      activeNode.summary ? /* @__PURE__ */ jsx14("div", { style: { fontSize: 12.5, color: "var(--ui-text-secondary)", lineHeight: 1.58 }, children: activeNode.summary }) : null,
+      activeNode.keyPoints.length > 0 ? /* @__PURE__ */ jsx14("ul", { style: { margin: "2px 0 0", paddingLeft: 18, fontSize: 12, color: "var(--ui-text-secondary)", lineHeight: 1.5 }, children: activeNode.keyPoints.map((kp, i) => /* @__PURE__ */ jsx14("li", { children: kp }, i)) }) : null,
+      nbId && artifact?.id ? /* @__PURE__ */ jsxs12("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", paddingTop: 6, borderTop: "1px solid var(--ui-stroke-tertiary)" }, children: [
+        /* @__PURE__ */ jsx14(
+          "input",
+          {
+            className: "sb-input",
+            style: { flex: "1 1 180px", height: 28, fontSize: 12 },
+            value: expandPrompt,
+            onChange: (e) => setExpandPrompt(e.target.value),
+            onKeyDown: (e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                handleExpandBranch();
+              }
+            },
+            placeholder: `Optional angle to drill deeper into "${activeNode.label}"...`,
+            disabled: expanding
+          }
+        ),
+        /* @__PURE__ */ jsxs12(
+          "button",
+          {
+            type: "button",
+            className: "sb-btn sb-btn-primary",
+            style: { height: 28 },
+            disabled: expanding,
+            onClick: handleExpandBranch,
+            children: [
+              expanding ? /* @__PURE__ */ jsx14(HermesSpinner, { size: 12 }) : /* @__PURE__ */ jsx14(Icon, { name: "GitBranch", size: 12 }),
+              expanding ? "Expanding..." : "Expand Branch"
             ]
           }
         )
-      }
-    ),
-    activeNode ? /* @__PURE__ */ jsxs11("div", { className: "sb-ledger-row", style: { borderLeft: `3px solid ${activeNode.color}` }, children: [
-      /* @__PURE__ */ jsxs11("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }, children: [
-        /* @__PURE__ */ jsx13("strong", { style: { fontSize: 13 }, children: activeNode.label }),
-        /* @__PURE__ */ jsx13("div", { style: { display: "flex", gap: 4 }, children: (activeNode.cites || []).map((cid, idx) => /* @__PURE__ */ jsx13("button", { type: "button", className: "sb-cite", onClick: () => onOpenChunk?.(cid), title: `Inspect ${cid}`, children: idx + 1 }, cid)) })
-      ] }),
-      activeNode.summary ? /* @__PURE__ */ jsx13("div", { style: { fontSize: 12.5, color: "var(--ui-text-secondary)", lineHeight: 1.55 }, children: activeNode.summary }) : null
+      ] }) : null
     ] }) : null
   ] });
 }
 
 // desktop-src/components/renderers/InfographicView.jsx
-import { useMemo as useMemo2, useRef as useRef7, useState as useState9 } from "react";
-import { Fragment as Fragment7, jsx as jsx14, jsxs as jsxs12 } from "react/jsx-runtime";
+import { useMemo as useMemo2, useRef as useRef7, useState as useState10 } from "react";
+import { Fragment as Fragment8, jsx as jsx15, jsxs as jsxs13 } from "react/jsx-runtime";
 var LAYOUT_OPTIONS = [
   { id: "stat-grid", label: "Bento" },
   { id: "timeline", label: "Timeline" },
@@ -8091,10 +9326,10 @@ function InfographicView({ artifact, onOpenChunk }) {
   const spec = artifact?.spec || {};
   const blocks = spec.blocks || [];
   const svgRef = useRef7(null);
-  const [layout, setLayout] = useState9(() => normalizeLayout(spec.layout));
-  const [paletteKey, setPaletteKey] = useState9(() => PALETTES[spec.palette] ? spec.palette : "adaptive");
-  const [selectedIdx, setSelectedIdx] = useState9(null);
-  const [exportingPng, setExportingPng] = useState9(false);
+  const [layout, setLayout] = useState10(() => normalizeLayout(spec.layout));
+  const [paletteKey, setPaletteKey] = useState10(() => PALETTES[spec.palette] ? spec.palette : "adaptive");
+  const [selectedIdx, setSelectedIdx] = useState10(null);
+  const [exportingPng, setExportingPng] = useState10(false);
   const enriched = useMemo2(() => {
     const items2 = blocks.map((blk, idx) => {
       const metric = parseMetric(blk.value, idx, blocks.length);
@@ -8145,7 +9380,7 @@ function InfographicView({ artifact, onOpenChunk }) {
     };
   }, [blocks]);
   if (!blocks.length) {
-    return /* @__PURE__ */ jsx14("div", { className: "sb-empty", children: "No infographic blocks available." });
+    return /* @__PURE__ */ jsx15("div", { className: "sb-empty", children: "No infographic blocks available." });
   }
   const palette = PALETTES[paletteKey] || PALETTES.adaptive;
   const accentAt = (idx) => palette.accents[idx % palette.accents.length];
@@ -8243,7 +9478,7 @@ function InfographicView({ artifact, onOpenChunk }) {
       const num = enriched.citeNum[cid] || i + 1;
       const bw = 22;
       const bx = rightX - (list.length - i) * (bw + 4) + 4;
-      return /* @__PURE__ */ jsxs12(
+      return /* @__PURE__ */ jsxs13(
         "g",
         {
           style: { cursor: "pointer" },
@@ -8252,8 +9487,8 @@ function InfographicView({ artifact, onOpenChunk }) {
             onOpenChunk?.(cid);
           },
           children: [
-            /* @__PURE__ */ jsx14("rect", { x: bx, y, width: bw, height: 18, rx: "4", fill: accent, fillOpacity: "0.16", stroke: accent, strokeOpacity: "0.45", strokeWidth: "1" }),
-            /* @__PURE__ */ jsx14(
+            /* @__PURE__ */ jsx15("rect", { x: bx, y, width: bw, height: 18, rx: "4", fill: accent, fillOpacity: "0.16", stroke: accent, strokeOpacity: "0.45", strokeWidth: "1" }),
+            /* @__PURE__ */ jsx15(
               "text",
               {
                 x: bx + bw / 2,
@@ -8278,13 +9513,13 @@ function InfographicView({ artifact, onOpenChunk }) {
     const subtitle = String(spec.subtitle || `Synthesized from ${enriched.citeOrder.length} cited passages`);
     const summaryText = metricCount > 0 ? `${items.length} FINDINGS  |  ${metricCount} METRICS` : `${items.length} FINDINGS  |  ${enriched.citeOrder.length} CITATIONS`;
     const badgeW = Math.max(154, summaryText.length * 6.8 + 24);
-    return /* @__PURE__ */ jsxs12("g", { children: [
-      /* @__PURE__ */ jsx14("rect", { x: "0", y: "0", width: W, height: "3", fill: `url(#sb-top-grad-${uid})` }),
-      /* @__PURE__ */ jsx14("rect", { x: PAD, y: "16", width: "98", height: "19", rx: "9.5", fill: primaryAccent, fillOpacity: "0.15", stroke: primaryAccent, strokeOpacity: "0.35", strokeWidth: "1" }),
-      /* @__PURE__ */ jsx14("circle", { cx: PAD + 11, cy: "25.5", r: "3", fill: primaryAccent }),
-      /* @__PURE__ */ jsx14("text", { x: PAD + 20, y: "29", fill: primaryAccent, fontSize: "9.5", fontWeight: "700", letterSpacing: "0.9", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: "VISUAL BRIEF" }),
-      /* @__PURE__ */ jsx14("text", { x: PAD + 110, y: "29", fill: "var(--ui-text-tertiary)", fontSize: "10.5", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: layout.toUpperCase() }),
-      /* @__PURE__ */ jsx14(
+    return /* @__PURE__ */ jsxs13("g", { children: [
+      /* @__PURE__ */ jsx15("rect", { x: "0", y: "0", width: W, height: "3", fill: `url(#sb-top-grad-${uid})` }),
+      /* @__PURE__ */ jsx15("rect", { x: PAD, y: "16", width: "98", height: "19", rx: "9.5", fill: primaryAccent, fillOpacity: "0.15", stroke: primaryAccent, strokeOpacity: "0.35", strokeWidth: "1" }),
+      /* @__PURE__ */ jsx15("circle", { cx: PAD + 11, cy: "25.5", r: "3", fill: primaryAccent }),
+      /* @__PURE__ */ jsx15("text", { x: PAD + 20, y: "29", fill: primaryAccent, fontSize: "9.5", fontWeight: "700", letterSpacing: "0.9", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: "VISUAL BRIEF" }),
+      /* @__PURE__ */ jsx15("text", { x: PAD + 110, y: "29", fill: "var(--ui-text-tertiary)", fontSize: "10.5", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: layout.toUpperCase() }),
+      /* @__PURE__ */ jsx15(
         "rect",
         {
           x: W - PAD - badgeW,
@@ -8297,7 +9532,7 @@ function InfographicView({ artifact, onOpenChunk }) {
           strokeWidth: "1"
         }
       ),
-      /* @__PURE__ */ jsx14(
+      /* @__PURE__ */ jsx15(
         "text",
         {
           x: W - PAD - badgeW / 2,
@@ -8311,7 +9546,7 @@ function InfographicView({ artifact, onOpenChunk }) {
           children: summaryText
         }
       ),
-      /* @__PURE__ */ jsx14(
+      /* @__PURE__ */ jsx15(
         "text",
         {
           x: PAD,
@@ -8324,17 +9559,17 @@ function InfographicView({ artifact, onOpenChunk }) {
           children: String(spec.title || "Infographic").slice(0, 58)
         }
       ),
-      /* @__PURE__ */ jsx14("text", { x: PAD, y: "80", fill: "var(--ui-text-secondary)", fontSize: "12.5", fontFamily: "system-ui, -apple-system, sans-serif", children: subtitle.slice(0, 96) }),
-      /* @__PURE__ */ jsx14("line", { x1: PAD, y1: HEADER_H, x2: W - PAD, y2: HEADER_H, stroke: "var(--ui-stroke-tertiary)", strokeWidth: "1" }),
-      /* @__PURE__ */ jsx14("rect", { x: PAD, y: HEADER_H - 1, width: "84", height: "2", rx: "1", fill: secondAccent, fillOpacity: "0.85" })
+      /* @__PURE__ */ jsx15("text", { x: PAD, y: "80", fill: "var(--ui-text-secondary)", fontSize: "12.5", fontFamily: "system-ui, -apple-system, sans-serif", children: subtitle.slice(0, 96) }),
+      /* @__PURE__ */ jsx15("line", { x1: PAD, y1: HEADER_H, x2: W - PAD, y2: HEADER_H, stroke: "var(--ui-stroke-tertiary)", strokeWidth: "1" }),
+      /* @__PURE__ */ jsx15("rect", { x: PAD, y: HEADER_H - 1, width: "84", height: "2", rx: "1", fill: secondAccent, fillOpacity: "0.85" })
     ] });
   }
   function renderFooter() {
     const fy = H - FOOTER_H;
-    return /* @__PURE__ */ jsxs12("g", { children: [
-      /* @__PURE__ */ jsx14("line", { x1: PAD, y1: fy, x2: W - PAD, y2: fy, stroke: "var(--ui-stroke-tertiary)", strokeWidth: "1" }),
-      /* @__PURE__ */ jsx14("text", { x: PAD, y: fy + 23, fill: "var(--ui-text-tertiary)", fontSize: "10", fontWeight: "600", letterSpacing: "0.8", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: "SOURCEBOOK  |  GROUNDED VISUAL SYNTHESIS" }),
-      /* @__PURE__ */ jsx14(
+    return /* @__PURE__ */ jsxs13("g", { children: [
+      /* @__PURE__ */ jsx15("line", { x1: PAD, y1: fy, x2: W - PAD, y2: fy, stroke: "var(--ui-stroke-tertiary)", strokeWidth: "1" }),
+      /* @__PURE__ */ jsx15("text", { x: PAD, y: fy + 23, fill: "var(--ui-text-tertiary)", fontSize: "10", fontWeight: "600", letterSpacing: "0.8", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: "SOURCEBOOK  |  GROUNDED VISUAL SYNTHESIS" }),
+      /* @__PURE__ */ jsx15(
         "text",
         {
           x: W - PAD,
@@ -8369,9 +9604,9 @@ function InfographicView({ artifact, onOpenChunk }) {
     const barItems = enriched.metricItems.slice(0, 5);
     const bentoRows = packBentoRows(rest);
     let curY = heroY + heroH + 16;
-    return /* @__PURE__ */ jsxs12("g", { children: [
-      /* @__PURE__ */ jsxs12("g", { style: { cursor: "pointer" }, onClick: () => handleBlockClick(hero), children: [
-        /* @__PURE__ */ jsx14(
+    return /* @__PURE__ */ jsxs13("g", { children: [
+      /* @__PURE__ */ jsxs13("g", { style: { cursor: "pointer" }, onClick: () => handleBlockClick(hero), children: [
+        /* @__PURE__ */ jsx15(
           "rect",
           {
             x: PAD,
@@ -8384,9 +9619,9 @@ function InfographicView({ artifact, onOpenChunk }) {
             strokeWidth: isHeroSel ? "1.8" : "1"
           }
         ),
-        /* @__PURE__ */ jsx14("rect", { x: PAD, y: heroY, width: heroW, height: "3.5", rx: "2", fill: heroAccent }),
-        /* @__PURE__ */ jsx14("circle", { cx, cy, r, fill: "none", stroke: "var(--ui-stroke-tertiary)", strokeWidth: "10" }),
-        /* @__PURE__ */ jsx14(
+        /* @__PURE__ */ jsx15("rect", { x: PAD, y: heroY, width: heroW, height: "3.5", rx: "2", fill: heroAccent }),
+        /* @__PURE__ */ jsx15("circle", { cx, cy, r, fill: "none", stroke: "var(--ui-stroke-tertiary)", strokeWidth: "10" }),
+        /* @__PURE__ */ jsx15(
           "circle",
           {
             cx,
@@ -8400,8 +9635,8 @@ function InfographicView({ artifact, onOpenChunk }) {
             transform: `rotate(-90 ${cx} ${cy})`
           }
         ),
-        /* @__PURE__ */ jsx14("circle", { cx, cy, r: r - 12, fill: "var(--sb-bg)", fillOpacity: "0.65" }),
-        /* @__PURE__ */ jsx14(
+        /* @__PURE__ */ jsx15("circle", { cx, cy, r: r - 12, fill: "var(--sb-bg)", fillOpacity: "0.65" }),
+        /* @__PURE__ */ jsx15(
           "text",
           {
             x: cx,
@@ -8414,7 +9649,7 @@ function InfographicView({ artifact, onOpenChunk }) {
             children: heroVal
           }
         ),
-        /* @__PURE__ */ jsx14(
+        /* @__PURE__ */ jsx15(
           "text",
           {
             x: cx,
@@ -8428,8 +9663,8 @@ function InfographicView({ artifact, onOpenChunk }) {
             children: hero._tag
           }
         ),
-        /* @__PURE__ */ jsx14("rect", { x: PAD + 172, y: heroY + 20, width: "108", height: "18", rx: "9", fill: heroAccent, fillOpacity: "0.15" }),
-        /* @__PURE__ */ jsx14(
+        /* @__PURE__ */ jsx15("rect", { x: PAD + 172, y: heroY + 20, width: "108", height: "18", rx: "9", fill: heroAccent, fillOpacity: "0.15" }),
+        /* @__PURE__ */ jsx15(
           "text",
           {
             x: PAD + 182,
@@ -8442,7 +9677,7 @@ function InfographicView({ artifact, onOpenChunk }) {
             children: "HEADLINE METRIC"
           }
         ),
-        /* @__PURE__ */ jsx14(
+        /* @__PURE__ */ jsx15(
           "text",
           {
             x: PAD + 172,
@@ -8451,10 +9686,10 @@ function InfographicView({ artifact, onOpenChunk }) {
             fontSize: "16",
             fontWeight: "700",
             fontFamily: "system-ui, -apple-system, sans-serif",
-            children: heroTitleLines.map((ln, li) => /* @__PURE__ */ jsx14("tspan", { x: PAD + 172, dy: li === 0 ? 0 : 20, children: ln }, li))
+            children: heroTitleLines.map((ln, li) => /* @__PURE__ */ jsx15("tspan", { x: PAD + 172, dy: li === 0 ? 0 : 20, children: ln }, li))
           }
         ),
-        /* @__PURE__ */ jsx14(
+        /* @__PURE__ */ jsx15(
           "text",
           {
             x: PAD + 172,
@@ -8462,13 +9697,13 @@ function InfographicView({ artifact, onOpenChunk }) {
             fill: "var(--ui-text-secondary)",
             fontSize: "12",
             fontFamily: "system-ui, -apple-system, sans-serif",
-            children: heroBodyLines.map((ln, li) => /* @__PURE__ */ jsx14("tspan", { x: PAD + 172, dy: li === 0 ? 0 : 17, children: ln }, li))
+            children: heroBodyLines.map((ln, li) => /* @__PURE__ */ jsx15("tspan", { x: PAD + 172, dy: li === 0 ? 0 : 17, children: ln }, li))
           }
         ),
         renderCiteBadgesSvg(hero.cites, PAD + heroW - 16, heroY + heroH - 28, heroAccent)
       ] }),
-      /* @__PURE__ */ jsxs12("g", { children: [
-        /* @__PURE__ */ jsx14(
+      /* @__PURE__ */ jsxs13("g", { children: [
+        /* @__PURE__ */ jsx15(
           "rect",
           {
             x: chartX,
@@ -8481,7 +9716,7 @@ function InfographicView({ artifact, onOpenChunk }) {
             strokeWidth: "1"
           }
         ),
-        /* @__PURE__ */ jsx14(
+        /* @__PURE__ */ jsx15(
           "text",
           {
             x: chartX + 18,
@@ -8494,15 +9729,15 @@ function InfographicView({ artifact, onOpenChunk }) {
             children: barItems.length >= 2 ? "METRIC COMPARISON" : "KEY HIGHLIGHTS"
           }
         ),
-        /* @__PURE__ */ jsx14("line", { x1: chartX + 18, y1: heroY + 36, x2: chartX + chartW - 18, y2: heroY + 36, stroke: "var(--ui-stroke-tertiary)", strokeWidth: "1" }),
+        /* @__PURE__ */ jsx15("line", { x1: chartX + 18, y1: heroY + 36, x2: chartX + chartW - 18, y2: heroY + 36, stroke: "var(--ui-stroke-tertiary)", strokeWidth: "1" }),
         barItems.length >= 2 ? barItems.map((bi, bIdx) => {
           const rowY = heroY + 48 + bIdx * 29;
           const barColor = accentAt(bIdx);
           const trackW = chartW - 36;
           const fillW = Math.max(12, Math.round(trackW * bi._ratio));
           const unitNote = bi._metric?.group === "latency" ? " (ms)" : "";
-          return /* @__PURE__ */ jsxs12("g", { style: { cursor: "pointer" }, onClick: () => handleBlockClick(bi), children: [
-            /* @__PURE__ */ jsx14(
+          return /* @__PURE__ */ jsxs13("g", { style: { cursor: "pointer" }, onClick: () => handleBlockClick(bi), children: [
+            /* @__PURE__ */ jsx15(
               "text",
               {
                 x: chartX + 18,
@@ -8514,7 +9749,7 @@ function InfographicView({ artifact, onOpenChunk }) {
                 children: `${String(bi.heading || "").slice(0, 28)}${unitNote}`
               }
             ),
-            /* @__PURE__ */ jsx14(
+            /* @__PURE__ */ jsx15(
               "text",
               {
                 x: chartX + chartW - 18,
@@ -8527,15 +9762,15 @@ function InfographicView({ artifact, onOpenChunk }) {
                 children: bi._metric?.display
               }
             ),
-            /* @__PURE__ */ jsx14("rect", { x: chartX + 18, y: rowY + 14, width: trackW, height: "7", rx: "3.5", fill: "var(--ui-stroke-tertiary)" }),
-            /* @__PURE__ */ jsx14("rect", { x: chartX + 18, y: rowY + 14, width: fillW, height: "7", rx: "3.5", fill: barColor })
+            /* @__PURE__ */ jsx15("rect", { x: chartX + 18, y: rowY + 14, width: trackW, height: "7", rx: "3.5", fill: "var(--ui-stroke-tertiary)" }),
+            /* @__PURE__ */ jsx15("rect", { x: chartX + 18, y: rowY + 14, width: fillW, height: "7", rx: "3.5", fill: barColor })
           ] }, bi.id || bIdx);
         }) : items.slice(0, 4).map((it, sIdx) => {
           const rowY = heroY + 52 + sIdx * 36;
           const col = accentAt(sIdx);
-          return /* @__PURE__ */ jsxs12("g", { style: { cursor: "pointer" }, onClick: () => handleBlockClick(it), children: [
-            /* @__PURE__ */ jsx14("circle", { cx: chartX + 25, cy: rowY + 6, r: "5", fill: col, fillOpacity: "0.22", stroke: col, strokeWidth: "1.5" }),
-            /* @__PURE__ */ jsx14("text", { x: chartX + 38, y: rowY + 10, fill: "var(--ui-text-primary)", fontSize: "11.5", fontWeight: "600", fontFamily: "system-ui, -apple-system, sans-serif", children: String(it.heading || "").slice(0, 36) })
+          return /* @__PURE__ */ jsxs13("g", { style: { cursor: "pointer" }, onClick: () => handleBlockClick(it), children: [
+            /* @__PURE__ */ jsx15("circle", { cx: chartX + 25, cy: rowY + 6, r: "5", fill: col, fillOpacity: "0.22", stroke: col, strokeWidth: "1.5" }),
+            /* @__PURE__ */ jsx15("text", { x: chartX + 38, y: rowY + 10, fill: "var(--ui-text-primary)", fontSize: "11.5", fontWeight: "600", fontFamily: "system-ui, -apple-system, sans-serif", children: String(it.heading || "").slice(0, 36) })
           ] }, it.id || sIdx);
         })
       ] }),
@@ -8546,7 +9781,7 @@ function InfographicView({ artifact, onOpenChunk }) {
         curY += row.height + 14;
         const maxBodyChars = row.cols === 3 ? 33 : row.cols === 2 ? 54 : 112;
         const maxTitleChars = row.cols === 3 ? 30 : 44;
-        return /* @__PURE__ */ jsx14("g", { children: row.items.map((it, cIdx) => {
+        return /* @__PURE__ */ jsx15("g", { children: row.items.map((it, cIdx) => {
           const x = PAD + cIdx * (cardW + gap);
           const colorIdx = items.indexOf(it);
           const col = accentAt(colorIdx);
@@ -8555,8 +9790,8 @@ function InfographicView({ artifact, onOpenChunk }) {
           const bodyLines = wrapText(it.body, maxBodyChars, row.cols === 3 ? 3 : 3);
           const tagText = it._tag;
           const tagW = Math.max(66, tagText.length * 6.2 + 16);
-          return /* @__PURE__ */ jsxs12("g", { style: { cursor: "pointer" }, onClick: () => handleBlockClick(it), children: [
-            /* @__PURE__ */ jsx14(
+          return /* @__PURE__ */ jsxs13("g", { style: { cursor: "pointer" }, onClick: () => handleBlockClick(it), children: [
+            /* @__PURE__ */ jsx15(
               "rect",
               {
                 x,
@@ -8569,9 +9804,9 @@ function InfographicView({ artifact, onOpenChunk }) {
                 strokeWidth: isSel ? "1.8" : "1"
               }
             ),
-            /* @__PURE__ */ jsx14("rect", { x, y: rowY + 12, width: "3", height: row.height - 24, rx: "1.5", fill: col }),
-            hasNum ? /* @__PURE__ */ jsxs12(Fragment7, { children: [
-              /* @__PURE__ */ jsx14(
+            /* @__PURE__ */ jsx15("rect", { x, y: rowY + 12, width: "3", height: row.height - 24, rx: "1.5", fill: col }),
+            hasNum ? /* @__PURE__ */ jsxs13(Fragment8, { children: [
+              /* @__PURE__ */ jsx15(
                 "text",
                 {
                   x: x + 16,
@@ -8583,7 +9818,7 @@ function InfographicView({ artifact, onOpenChunk }) {
                   children: it._metric.display
                 }
               ),
-              /* @__PURE__ */ jsx14(
+              /* @__PURE__ */ jsx15(
                 "rect",
                 {
                   x: x + cardW - tagW - 14,
@@ -8595,7 +9830,7 @@ function InfographicView({ artifact, onOpenChunk }) {
                   fillOpacity: "0.14"
                 }
               ),
-              /* @__PURE__ */ jsx14(
+              /* @__PURE__ */ jsx15(
                 "text",
                 {
                   x: x + cardW - tagW / 2 - 14,
@@ -8609,11 +9844,11 @@ function InfographicView({ artifact, onOpenChunk }) {
                   children: tagText
                 }
               ),
-              /* @__PURE__ */ jsx14("rect", { x: x + 16, y: rowY + 43, width: cardW - 32, height: "3.5", rx: "2", fill: "var(--ui-stroke-tertiary)" }),
-              /* @__PURE__ */ jsx14("rect", { x: x + 16, y: rowY + 43, width: Math.max(12, Math.round((cardW - 32) * it._ratio)), height: "3.5", rx: "2", fill: col })
-            ] }) : /* @__PURE__ */ jsxs12(Fragment7, { children: [
-              /* @__PURE__ */ jsx14("rect", { x: x + 16, y: rowY + 16, width: tagW + 8, height: "19", rx: "9.5", fill: col, fillOpacity: "0.15" }),
-              /* @__PURE__ */ jsx14(
+              /* @__PURE__ */ jsx15("rect", { x: x + 16, y: rowY + 43, width: cardW - 32, height: "3.5", rx: "2", fill: "var(--ui-stroke-tertiary)" }),
+              /* @__PURE__ */ jsx15("rect", { x: x + 16, y: rowY + 43, width: Math.max(12, Math.round((cardW - 32) * it._ratio)), height: "3.5", rx: "2", fill: col })
+            ] }) : /* @__PURE__ */ jsxs13(Fragment8, { children: [
+              /* @__PURE__ */ jsx15("rect", { x: x + 16, y: rowY + 16, width: tagW + 8, height: "19", rx: "9.5", fill: col, fillOpacity: "0.15" }),
+              /* @__PURE__ */ jsx15(
                 "text",
                 {
                   x: x + 26,
@@ -8626,7 +9861,7 @@ function InfographicView({ artifact, onOpenChunk }) {
                   children: tagText
                 }
               ),
-              /* @__PURE__ */ jsx14(
+              /* @__PURE__ */ jsx15(
                 "text",
                 {
                   x: x + cardW - 16,
@@ -8640,7 +9875,7 @@ function InfographicView({ artifact, onOpenChunk }) {
                 }
               )
             ] }),
-            /* @__PURE__ */ jsx14(
+            /* @__PURE__ */ jsx15(
               "text",
               {
                 x: x + 16,
@@ -8652,7 +9887,7 @@ function InfographicView({ artifact, onOpenChunk }) {
                 children: clipLabel(it.heading || `Highlight ${colorIdx + 1}`, maxTitleChars)
               }
             ),
-            /* @__PURE__ */ jsx14(
+            /* @__PURE__ */ jsx15(
               "text",
               {
                 x: x + 16,
@@ -8660,7 +9895,7 @@ function InfographicView({ artifact, onOpenChunk }) {
                 fill: "var(--ui-text-secondary)",
                 fontSize: "11.5",
                 fontFamily: "system-ui, -apple-system, sans-serif",
-                children: bodyLines.map((ln, lIdx) => /* @__PURE__ */ jsx14("tspan", { x: x + 16, dy: lIdx === 0 ? 0 : 16, children: ln }, lIdx))
+                children: bodyLines.map((ln, lIdx) => /* @__PURE__ */ jsx15("tspan", { x: x + 16, dy: lIdx === 0 ? 0 : 16, children: ln }, lIdx))
               }
             ),
             renderCiteBadgesSvg(it.cites, x + cardW - 14, rowY + row.height - 24, col)
@@ -8677,20 +9912,20 @@ function InfographicView({ artifact, onOpenChunk }) {
     const cardX = PAD + 68;
     const cardW = CW - 68;
     const lastY = startY + (items.length - 1) * (cardH + gap) + 34;
-    return /* @__PURE__ */ jsxs12("g", { children: [
-      /* @__PURE__ */ jsx14("line", { x1: spineX, y1: startY + 34, x2: spineX, y2: lastY, stroke: "var(--ui-stroke-secondary)", strokeWidth: "2.5", strokeDasharray: "4 4" }),
+    return /* @__PURE__ */ jsxs13("g", { children: [
+      /* @__PURE__ */ jsx15("line", { x1: spineX, y1: startY + 34, x2: spineX, y2: lastY, stroke: "var(--ui-stroke-secondary)", strokeWidth: "2.5", strokeDasharray: "4 4" }),
       items.map((it, idx) => {
         const y = startY + idx * (cardH + gap);
         const col = accentAt(idx);
         const isSel = selectedIdx === it._idx;
         const hasNum = Boolean(it._metric && it._metric.display);
         const bodyLines = wrapText(it.body, hasNum ? 74 : 96, 2);
-        return /* @__PURE__ */ jsxs12("g", { style: { cursor: "pointer" }, onClick: () => handleBlockClick(it), children: [
-          /* @__PURE__ */ jsx14("line", { x1: spineX + 16, y1: y + 34, x2: cardX, y2: y + 34, stroke: col, strokeOpacity: "0.65", strokeWidth: "1.5" }),
-          /* @__PURE__ */ jsx14("circle", { cx: spineX, cy: y + 34, r: "17", fill: "var(--sb-bg)", stroke: col, strokeWidth: "2" }),
-          /* @__PURE__ */ jsx14("circle", { cx: spineX, cy: y + 34, r: "12", fill: col, fillOpacity: "0.18" }),
-          /* @__PURE__ */ jsx14("text", { x: spineX, y: y + 38, textAnchor: "middle", fill: col, fontSize: "11", fontWeight: "750", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: `0${idx + 1}` }),
-          /* @__PURE__ */ jsx14(
+        return /* @__PURE__ */ jsxs13("g", { style: { cursor: "pointer" }, onClick: () => handleBlockClick(it), children: [
+          /* @__PURE__ */ jsx15("line", { x1: spineX + 16, y1: y + 34, x2: cardX, y2: y + 34, stroke: col, strokeOpacity: "0.65", strokeWidth: "1.5" }),
+          /* @__PURE__ */ jsx15("circle", { cx: spineX, cy: y + 34, r: "17", fill: "var(--sb-bg)", stroke: col, strokeWidth: "2" }),
+          /* @__PURE__ */ jsx15("circle", { cx: spineX, cy: y + 34, r: "12", fill: col, fillOpacity: "0.18" }),
+          /* @__PURE__ */ jsx15("text", { x: spineX, y: y + 38, textAnchor: "middle", fill: col, fontSize: "11", fontWeight: "750", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: `0${idx + 1}` }),
+          /* @__PURE__ */ jsx15(
             "rect",
             {
               x: cardX,
@@ -8703,13 +9938,13 @@ function InfographicView({ artifact, onOpenChunk }) {
               strokeWidth: isSel ? "1.8" : "1"
             }
           ),
-          /* @__PURE__ */ jsx14("rect", { x: cardX, y: y + 12, width: "3", height: cardH - 24, rx: "1.5", fill: col }),
-          /* @__PURE__ */ jsx14("text", { x: cardX + 18, y: y + 29, fill: "var(--ui-text-primary)", fontSize: "14.5", fontWeight: "700", fontFamily: "system-ui, -apple-system, sans-serif", children: String(it.heading || `Step ${idx + 1}`).slice(0, 56) }),
-          /* @__PURE__ */ jsx14("text", { x: cardX + 18, y: y + 50, fill: "var(--ui-text-secondary)", fontSize: "12", fontFamily: "system-ui, -apple-system, sans-serif", children: bodyLines.map((ln, li) => /* @__PURE__ */ jsx14("tspan", { x: cardX + 18, dy: li === 0 ? 0 : 17, children: ln }, li)) }),
-          hasNum ? /* @__PURE__ */ jsxs12("g", { children: [
-            /* @__PURE__ */ jsx14("rect", { x: cardX + cardW - 146, y: y + 16, width: "128", height: "46", rx: "8", fill: col, fillOpacity: "0.12", stroke: col, strokeOpacity: "0.32", strokeWidth: "1" }),
-            /* @__PURE__ */ jsx14("text", { x: cardX + cardW - 82, y: y + 42, textAnchor: "middle", fill: col, fontSize: "20", fontWeight: "800", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: it._metric.display }),
-            /* @__PURE__ */ jsx14("text", { x: cardX + cardW - 82, y: y + 55, textAnchor: "middle", fill: "var(--ui-text-tertiary)", fontSize: "8.5", fontWeight: "700", letterSpacing: "0.7", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: it._tag })
+          /* @__PURE__ */ jsx15("rect", { x: cardX, y: y + 12, width: "3", height: cardH - 24, rx: "1.5", fill: col }),
+          /* @__PURE__ */ jsx15("text", { x: cardX + 18, y: y + 29, fill: "var(--ui-text-primary)", fontSize: "14.5", fontWeight: "700", fontFamily: "system-ui, -apple-system, sans-serif", children: String(it.heading || `Step ${idx + 1}`).slice(0, 56) }),
+          /* @__PURE__ */ jsx15("text", { x: cardX + 18, y: y + 50, fill: "var(--ui-text-secondary)", fontSize: "12", fontFamily: "system-ui, -apple-system, sans-serif", children: bodyLines.map((ln, li) => /* @__PURE__ */ jsx15("tspan", { x: cardX + 18, dy: li === 0 ? 0 : 17, children: ln }, li)) }),
+          hasNum ? /* @__PURE__ */ jsxs13("g", { children: [
+            /* @__PURE__ */ jsx15("rect", { x: cardX + cardW - 146, y: y + 16, width: "128", height: "46", rx: "8", fill: col, fillOpacity: "0.12", stroke: col, strokeOpacity: "0.32", strokeWidth: "1" }),
+            /* @__PURE__ */ jsx15("text", { x: cardX + cardW - 82, y: y + 42, textAnchor: "middle", fill: col, fontSize: "20", fontWeight: "800", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: it._metric.display }),
+            /* @__PURE__ */ jsx15("text", { x: cardX + cardW - 82, y: y + 55, textAnchor: "middle", fill: "var(--ui-text-tertiary)", fontSize: "8.5", fontWeight: "700", letterSpacing: "0.7", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: it._tag })
           ] }) : null,
           renderCiteBadgesSvg(it.cites, cardX + cardW - 18, y + cardH - 24, col)
         ] }, it.id || idx);
@@ -8729,17 +9964,17 @@ function InfographicView({ artifact, onOpenChunk }) {
     const midX = PAD + colW + gap / 2;
     const maxRows = Math.max(leftItems.length, rightItems.length, 1);
     const dividerBottom = cardStartY + maxRows * 124 + Math.max(0, maxRows - 1) * 12;
-    const renderCol = (list, x, color, label, offsetIdx) => /* @__PURE__ */ jsxs12("g", { children: [
-      /* @__PURE__ */ jsx14("rect", { x, y: topY, width: colW, height: "30", rx: "8", fill: color, fillOpacity: "0.14", stroke: color, strokeOpacity: "0.36", strokeWidth: "1" }),
-      /* @__PURE__ */ jsx14("circle", { cx: x + 14, cy: topY + 15, r: "4", fill: color }),
-      /* @__PURE__ */ jsx14("text", { x: x + 26, y: topY + 19, fill: color, fontSize: "11", fontWeight: "750", letterSpacing: "0.8", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: label }),
+    const renderCol = (list, x, color, label, offsetIdx) => /* @__PURE__ */ jsxs13("g", { children: [
+      /* @__PURE__ */ jsx15("rect", { x, y: topY, width: colW, height: "30", rx: "8", fill: color, fillOpacity: "0.14", stroke: color, strokeOpacity: "0.36", strokeWidth: "1" }),
+      /* @__PURE__ */ jsx15("circle", { cx: x + 14, cy: topY + 15, r: "4", fill: color }),
+      /* @__PURE__ */ jsx15("text", { x: x + 26, y: topY + 19, fill: color, fontSize: "11", fontWeight: "750", letterSpacing: "0.8", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: label }),
       list.map((it, idx) => {
         const y = cardStartY + idx * 136;
         const isSel = selectedIdx === it._idx;
         const hasNum = Boolean(it._metric && it._metric.display);
         const bodyLines = wrapText(it.body, 48, 3);
-        return /* @__PURE__ */ jsxs12("g", { style: { cursor: "pointer" }, onClick: () => handleBlockClick(it), children: [
-          /* @__PURE__ */ jsx14(
+        return /* @__PURE__ */ jsxs13("g", { style: { cursor: "pointer" }, onClick: () => handleBlockClick(it), children: [
+          /* @__PURE__ */ jsx15(
             "rect",
             {
               x,
@@ -8752,21 +9987,21 @@ function InfographicView({ artifact, onOpenChunk }) {
               strokeWidth: isSel ? "1.8" : "1"
             }
           ),
-          /* @__PURE__ */ jsx14("text", { x: x + 16, y: y + 26, fill: "var(--ui-text-primary)", fontSize: "13.5", fontWeight: "700", fontFamily: "system-ui, -apple-system, sans-serif", children: String(it.heading || `Factor ${offsetIdx + idx + 1}`).slice(0, 34) }),
-          hasNum ? /* @__PURE__ */ jsx14("text", { x: x + colW - 16, y: y + 28, textAnchor: "end", fill: color, fontSize: "18", fontWeight: "800", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: it._metric.display }) : null,
-          hasNum ? /* @__PURE__ */ jsxs12(Fragment7, { children: [
-            /* @__PURE__ */ jsx14("rect", { x: x + 16, y: y + 36, width: colW - 32, height: "4", rx: "2", fill: "var(--ui-stroke-tertiary)" }),
-            /* @__PURE__ */ jsx14("rect", { x: x + 16, y: y + 36, width: Math.max(12, Math.round((colW - 32) * it._ratio)), height: "4", rx: "2", fill: color })
+          /* @__PURE__ */ jsx15("text", { x: x + 16, y: y + 26, fill: "var(--ui-text-primary)", fontSize: "13.5", fontWeight: "700", fontFamily: "system-ui, -apple-system, sans-serif", children: String(it.heading || `Factor ${offsetIdx + idx + 1}`).slice(0, 34) }),
+          hasNum ? /* @__PURE__ */ jsx15("text", { x: x + colW - 16, y: y + 28, textAnchor: "end", fill: color, fontSize: "18", fontWeight: "800", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: it._metric.display }) : null,
+          hasNum ? /* @__PURE__ */ jsxs13(Fragment8, { children: [
+            /* @__PURE__ */ jsx15("rect", { x: x + 16, y: y + 36, width: colW - 32, height: "4", rx: "2", fill: "var(--ui-stroke-tertiary)" }),
+            /* @__PURE__ */ jsx15("rect", { x: x + 16, y: y + 36, width: Math.max(12, Math.round((colW - 32) * it._ratio)), height: "4", rx: "2", fill: color })
           ] }) : null,
-          /* @__PURE__ */ jsx14("text", { x: x + 16, y: y + (hasNum ? 58 : 48), fill: "var(--ui-text-secondary)", fontSize: "11.5", fontFamily: "system-ui, -apple-system, sans-serif", children: bodyLines.map((ln, li) => /* @__PURE__ */ jsx14("tspan", { x: x + 16, dy: li === 0 ? 0 : 16, children: ln }, li)) }),
+          /* @__PURE__ */ jsx15("text", { x: x + 16, y: y + (hasNum ? 58 : 48), fill: "var(--ui-text-secondary)", fontSize: "11.5", fontFamily: "system-ui, -apple-system, sans-serif", children: bodyLines.map((ln, li) => /* @__PURE__ */ jsx15("tspan", { x: x + 16, dy: li === 0 ? 0 : 16, children: ln }, li)) }),
           renderCiteBadgesSvg(it.cites, x + colW - 14, y + 98, color)
         ] }, it.id || idx);
       })
     ] });
-    return /* @__PURE__ */ jsxs12("g", { children: [
-      /* @__PURE__ */ jsx14("line", { x1: midX, y1: topY + 38, x2: midX, y2: dividerBottom, stroke: "var(--ui-stroke-tertiary)", strokeWidth: "1", strokeDasharray: "3 4" }),
-      /* @__PURE__ */ jsx14("circle", { cx: midX, cy: topY + 15, r: "13", fill: "var(--sb-surface)", stroke: "var(--ui-stroke-secondary)", strokeWidth: "1" }),
-      /* @__PURE__ */ jsx14("text", { x: midX, y: topY + 19, textAnchor: "middle", fill: "var(--ui-text-tertiary)", fontSize: "9.5", fontWeight: "750", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: "VS" }),
+    return /* @__PURE__ */ jsxs13("g", { children: [
+      /* @__PURE__ */ jsx15("line", { x1: midX, y1: topY + 38, x2: midX, y2: dividerBottom, stroke: "var(--ui-stroke-tertiary)", strokeWidth: "1", strokeDasharray: "3 4" }),
+      /* @__PURE__ */ jsx15("circle", { cx: midX, cy: topY + 15, r: "13", fill: "var(--sb-surface)", stroke: "var(--ui-stroke-secondary)", strokeWidth: "1" }),
+      /* @__PURE__ */ jsx15("text", { x: midX, y: topY + 19, textAnchor: "middle", fill: "var(--ui-text-tertiary)", fontSize: "9.5", fontWeight: "750", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: "VS" }),
       renderCol(leftItems, PAD, colA, `GROUP A  (${leftItems.length})`, 0),
       renderCol(rightItems, PAD + colW + gap, colB, `GROUP B  (${rightItems.length})`, half)
     ] });
@@ -8798,10 +10033,10 @@ function InfographicView({ artifact, onOpenChunk }) {
         const ctrlOffset = isLeft ? -48 : 48;
         const d = `M ${hubEdgeX} ${cy} C ${hubEdgeX + ctrlOffset} ${cy}, ${anchorX - ctrlOffset} ${anchorY}, ${anchorX} ${anchorY}`;
         const bodyLines = wrapText(it.body, 36, 3);
-        return /* @__PURE__ */ jsxs12("g", { style: { cursor: "pointer" }, onClick: () => handleBlockClick(it), children: [
-          /* @__PURE__ */ jsx14("path", { d, fill: "none", stroke: col, strokeOpacity: "0.55", strokeWidth: "1.8" }),
-          /* @__PURE__ */ jsx14("circle", { cx: anchorX, cy: anchorY, r: "4", fill: col }),
-          /* @__PURE__ */ jsx14(
+        return /* @__PURE__ */ jsxs13("g", { style: { cursor: "pointer" }, onClick: () => handleBlockClick(it), children: [
+          /* @__PURE__ */ jsx15("path", { d, fill: "none", stroke: col, strokeOpacity: "0.55", strokeWidth: "1.8" }),
+          /* @__PURE__ */ jsx15("circle", { cx: anchorX, cy: anchorY, r: "4", fill: col }),
+          /* @__PURE__ */ jsx15(
             "rect",
             {
               x,
@@ -8814,22 +10049,22 @@ function InfographicView({ artifact, onOpenChunk }) {
               strokeWidth: isSel ? "1.8" : "1"
             }
           ),
-          /* @__PURE__ */ jsx14("text", { x: x + 14, y: y + 25, fill: "var(--ui-text-primary)", fontSize: "12.5", fontWeight: "700", fontFamily: "system-ui, -apple-system, sans-serif", children: clipLabel(it.heading || "", it._metric?.display ? 26 : 34) }),
-          it._metric?.display ? /* @__PURE__ */ jsx14("text", { x: x + cardW - 14, y: y + 26, textAnchor: "end", fill: col, fontSize: "15.5", fontWeight: "800", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: it._metric.display }) : null,
-          /* @__PURE__ */ jsx14("text", { x: x + 14, y: y + 45, fill: "var(--ui-text-secondary)", fontSize: "11", fontFamily: "system-ui, -apple-system, sans-serif", children: bodyLines.map((ln, li) => /* @__PURE__ */ jsx14("tspan", { x: x + 14, dy: li === 0 ? 0 : 15, children: ln }, li)) }),
+          /* @__PURE__ */ jsx15("text", { x: x + 14, y: y + 25, fill: "var(--ui-text-primary)", fontSize: "12.5", fontWeight: "700", fontFamily: "system-ui, -apple-system, sans-serif", children: clipLabel(it.heading || "", it._metric?.display ? 26 : 34) }),
+          it._metric?.display ? /* @__PURE__ */ jsx15("text", { x: x + cardW - 14, y: y + 26, textAnchor: "end", fill: col, fontSize: "15.5", fontWeight: "800", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: it._metric.display }) : null,
+          /* @__PURE__ */ jsx15("text", { x: x + 14, y: y + 45, fill: "var(--ui-text-secondary)", fontSize: "11", fontFamily: "system-ui, -apple-system, sans-serif", children: bodyLines.map((ln, li) => /* @__PURE__ */ jsx15("tspan", { x: x + 14, dy: li === 0 ? 0 : 15, children: ln }, li)) }),
           renderCiteBadgesSvg(it.cites, x + cardW - 12, y + cardH - 22, col)
         ] }, it.id || `${side}-${idx}`);
       });
     };
     const hubHeadingLines = wrapText(hero.heading || spec.title || "Core Topic", 16, 2);
-    return /* @__PURE__ */ jsxs12("g", { children: [
+    return /* @__PURE__ */ jsxs13("g", { children: [
       renderSide(leftSats, "left"),
       renderSide(rightSats, "right"),
-      /* @__PURE__ */ jsxs12("g", { style: { cursor: "pointer" }, onClick: () => handleBlockClick(hero), children: [
-        /* @__PURE__ */ jsx14("circle", { cx, cy, r: hubR + 10, fill: hubCol, fillOpacity: "0.08", stroke: hubCol, strokeOpacity: "0.24", strokeDasharray: "4 4" }),
-        /* @__PURE__ */ jsx14("circle", { cx, cy, r: hubR, fill: "var(--sb-surface)", stroke: hubCol, strokeWidth: "2.5" }),
-        hero._metric?.display ? /* @__PURE__ */ jsx14("text", { x: cx, y: cy - 10, textAnchor: "middle", fill: hubCol, fontSize: "26", fontWeight: "800", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: hero._metric.display }) : null,
-        /* @__PURE__ */ jsx14(
+      /* @__PURE__ */ jsxs13("g", { style: { cursor: "pointer" }, onClick: () => handleBlockClick(hero), children: [
+        /* @__PURE__ */ jsx15("circle", { cx, cy, r: hubR + 10, fill: hubCol, fillOpacity: "0.08", stroke: hubCol, strokeOpacity: "0.24", strokeDasharray: "4 4" }),
+        /* @__PURE__ */ jsx15("circle", { cx, cy, r: hubR, fill: "var(--sb-surface)", stroke: hubCol, strokeWidth: "2.5" }),
+        hero._metric?.display ? /* @__PURE__ */ jsx15("text", { x: cx, y: cy - 10, textAnchor: "middle", fill: hubCol, fontSize: "26", fontWeight: "800", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: hero._metric.display }) : null,
+        /* @__PURE__ */ jsx15(
           "text",
           {
             x: cx,
@@ -8839,10 +10074,10 @@ function InfographicView({ artifact, onOpenChunk }) {
             fontSize: "12",
             fontWeight: "700",
             fontFamily: "system-ui, -apple-system, sans-serif",
-            children: hubHeadingLines.map((ln, li) => /* @__PURE__ */ jsx14("tspan", { x: cx, dy: li === 0 ? 0 : 15, children: ln }, li))
+            children: hubHeadingLines.map((ln, li) => /* @__PURE__ */ jsx15("tspan", { x: cx, dy: li === 0 ? 0 : 15, children: ln }, li))
           }
         ),
-        /* @__PURE__ */ jsx14("text", { x: cx, y: cy + 46, textAnchor: "middle", fill: "var(--ui-text-tertiary)", fontSize: "8.5", fontWeight: "700", letterSpacing: "0.8", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: "CORE HUB" })
+        /* @__PURE__ */ jsx15("text", { x: cx, y: cy + 46, textAnchor: "middle", fill: "var(--ui-text-tertiary)", fontSize: "8.5", fontWeight: "700", letterSpacing: "0.8", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: "CORE HUB" })
       ] })
     ] });
   }
@@ -8857,7 +10092,7 @@ function InfographicView({ artifact, onOpenChunk }) {
     const minW = 104;
     const noteX = PAD + 404;
     const noteW = CW - 404;
-    return /* @__PURE__ */ jsx14("g", { children: tiers.map((it, idx) => {
+    return /* @__PURE__ */ jsx15("g", { children: tiers.map((it, idx) => {
       const y = topY + idx * (tierH + gap);
       const col = accentAt(idx);
       const isSel = selectedIdx === it._idx;
@@ -8872,9 +10107,9 @@ function InfographicView({ artifact, onOpenChunk }) {
       const rightMidX = pyrCenter + (wTop + wBot) / 4;
       const midY = y + tierH / 2;
       const bodyLines = wrapText(it.body, 56, 2);
-      return /* @__PURE__ */ jsxs12("g", { style: { cursor: "pointer" }, onClick: () => handleBlockClick(it), children: [
-        /* @__PURE__ */ jsx14("polygon", { points: pts, fill: col, fillOpacity: isSel ? "0.28" : "0.16", stroke: col, strokeWidth: isSel ? "2" : "1.3" }),
-        /* @__PURE__ */ jsx14(
+      return /* @__PURE__ */ jsxs13("g", { style: { cursor: "pointer" }, onClick: () => handleBlockClick(it), children: [
+        /* @__PURE__ */ jsx15("polygon", { points: pts, fill: col, fillOpacity: isSel ? "0.28" : "0.16", stroke: col, strokeWidth: isSel ? "2" : "1.3" }),
+        /* @__PURE__ */ jsx15(
           "text",
           {
             x: pyrCenter,
@@ -8887,10 +10122,10 @@ function InfographicView({ artifact, onOpenChunk }) {
             children: it._metric?.display || `TIER 0${idx + 1}`
           }
         ),
-        it._metric?.display ? /* @__PURE__ */ jsx14("text", { x: pyrCenter, y: midY + 17, textAnchor: "middle", fill: "var(--ui-text-secondary)", fontSize: "8.5", fontWeight: "700", letterSpacing: "0.7", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: it._tag }) : null,
-        /* @__PURE__ */ jsx14("line", { x1: rightMidX + 4, y1: midY, x2: noteX, y2: midY, stroke: col, strokeOpacity: "0.6", strokeWidth: "1.3", strokeDasharray: "3 3" }),
-        /* @__PURE__ */ jsx14("circle", { cx: noteX, cy: midY, r: "3.5", fill: col }),
-        /* @__PURE__ */ jsx14(
+        it._metric?.display ? /* @__PURE__ */ jsx15("text", { x: pyrCenter, y: midY + 17, textAnchor: "middle", fill: "var(--ui-text-secondary)", fontSize: "8.5", fontWeight: "700", letterSpacing: "0.7", fontFamily: "ui-monospace, SFMono-Regular, monospace", children: it._tag }) : null,
+        /* @__PURE__ */ jsx15("line", { x1: rightMidX + 4, y1: midY, x2: noteX, y2: midY, stroke: col, strokeOpacity: "0.6", strokeWidth: "1.3", strokeDasharray: "3 3" }),
+        /* @__PURE__ */ jsx15("circle", { cx: noteX, cy: midY, r: "3.5", fill: col }),
+        /* @__PURE__ */ jsx15(
           "rect",
           {
             x: noteX,
@@ -8903,16 +10138,16 @@ function InfographicView({ artifact, onOpenChunk }) {
             strokeWidth: isSel ? "1.8" : "1"
           }
         ),
-        /* @__PURE__ */ jsx14("text", { x: noteX + 16, y: y + 24, fill: "var(--ui-text-primary)", fontSize: "13", fontWeight: "700", fontFamily: "system-ui, -apple-system, sans-serif", children: String(it.heading || `Tier ${idx + 1}`).slice(0, 44) }),
-        /* @__PURE__ */ jsx14("text", { x: noteX + 16, y: y + 43, fill: "var(--ui-text-secondary)", fontSize: "11.5", fontFamily: "system-ui, -apple-system, sans-serif", children: bodyLines.map((ln, li) => /* @__PURE__ */ jsx14("tspan", { x: noteX + 16, dy: li === 0 ? 0 : 15, children: ln }, li)) }),
+        /* @__PURE__ */ jsx15("text", { x: noteX + 16, y: y + 24, fill: "var(--ui-text-primary)", fontSize: "13", fontWeight: "700", fontFamily: "system-ui, -apple-system, sans-serif", children: String(it.heading || `Tier ${idx + 1}`).slice(0, 44) }),
+        /* @__PURE__ */ jsx15("text", { x: noteX + 16, y: y + 43, fill: "var(--ui-text-secondary)", fontSize: "11.5", fontFamily: "system-ui, -apple-system, sans-serif", children: bodyLines.map((ln, li) => /* @__PURE__ */ jsx15("tspan", { x: noteX + 16, dy: li === 0 ? 0 : 15, children: ln }, li)) }),
         renderCiteBadgesSvg(it.cites, noteX + noteW - 14, y + tierH - 22, col)
       ] }, it.id || idx);
     }) });
   }
   const selectedBlock = selectedIdx != null ? items[selectedIdx] : null;
-  return /* @__PURE__ */ jsxs12("div", { style: { display: "flex", flexDirection: "column", gap: 10 }, children: [
-    /* @__PURE__ */ jsxs12("div", { className: "sb-inf-toolbar", children: [
-      /* @__PURE__ */ jsx14("div", { className: "sb-seg", role: "group", "aria-label": "Infographic layout", children: LAYOUT_OPTIONS.map((opt) => /* @__PURE__ */ jsx14(
+  return /* @__PURE__ */ jsxs13("div", { style: { display: "flex", flexDirection: "column", gap: 10 }, children: [
+    /* @__PURE__ */ jsxs13("div", { className: "sb-inf-toolbar", children: [
+      /* @__PURE__ */ jsx15("div", { className: "sb-seg", role: "group", "aria-label": "Infographic layout", children: LAYOUT_OPTIONS.map((opt) => /* @__PURE__ */ jsx15(
         "button",
         {
           type: "button",
@@ -8923,8 +10158,8 @@ function InfographicView({ artifact, onOpenChunk }) {
         },
         opt.id
       )) }),
-      /* @__PURE__ */ jsxs12("div", { style: { display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }, children: [
-        /* @__PURE__ */ jsx14(
+      /* @__PURE__ */ jsxs13("div", { style: { display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }, children: [
+        /* @__PURE__ */ jsx15(
           "select",
           {
             className: "sb-select",
@@ -8932,25 +10167,25 @@ function InfographicView({ artifact, onOpenChunk }) {
             onChange: (e) => setPaletteKey(e.target.value),
             "aria-label": "Infographic color palette",
             title: "Switch visual color palette",
-            children: Object.entries(PALETTES).map(([k, p]) => /* @__PURE__ */ jsx14("option", { value: k, children: p.label }, k))
+            children: Object.entries(PALETTES).map(([k, p]) => /* @__PURE__ */ jsx15("option", { value: k, children: p.label }, k))
           }
         ),
-        /* @__PURE__ */ jsxs12("button", { type: "button", className: "sb-btn", onClick: handleCopySvg, title: "Copy standalone vector SVG", children: [
-          /* @__PURE__ */ jsx14(Icon, { name: "Copy", size: 12 }),
+        /* @__PURE__ */ jsxs13("button", { type: "button", className: "sb-btn", onClick: handleCopySvg, title: "Copy standalone vector SVG", children: [
+          /* @__PURE__ */ jsx15(Icon, { name: "Copy", size: 12 }),
           " Copy SVG"
         ] }),
-        /* @__PURE__ */ jsxs12("button", { type: "button", className: "sb-btn", onClick: handleDownloadSvg, title: "Download vector .svg file", children: [
-          /* @__PURE__ */ jsx14(Icon, { name: "Download", size: 12 }),
+        /* @__PURE__ */ jsxs13("button", { type: "button", className: "sb-btn", onClick: handleDownloadSvg, title: "Download vector .svg file", children: [
+          /* @__PURE__ */ jsx15(Icon, { name: "Download", size: 12 }),
           " SVG"
         ] }),
-        /* @__PURE__ */ jsxs12("button", { type: "button", className: "sb-btn sb-btn-primary", disabled: exportingPng, onClick: handleDownloadPng, title: "Download high-resolution 2x PNG", children: [
-          /* @__PURE__ */ jsx14(Icon, { name: "ImageDown", size: 12 }),
+        /* @__PURE__ */ jsxs13("button", { type: "button", className: "sb-btn sb-btn-primary", disabled: exportingPng, onClick: handleDownloadPng, title: "Download high-resolution 2x PNG", children: [
+          /* @__PURE__ */ jsx15(Icon, { name: "ImageDown", size: 12 }),
           " ",
           exportingPng ? "Exporting..." : "PNG"
         ] })
       ] })
     ] }),
-    spec.hero_image_url ? /* @__PURE__ */ jsx14(
+    spec.hero_image_url ? /* @__PURE__ */ jsx15(
       "img",
       {
         src: spec.hero_image_url,
@@ -8958,7 +10193,7 @@ function InfographicView({ artifact, onOpenChunk }) {
         style: { width: "100%", maxHeight: 200, objectFit: "cover", borderRadius: 10, border: "1px solid var(--ui-stroke-secondary)" }
       }
     ) : null,
-    /* @__PURE__ */ jsx14("div", { className: "sb-svg-stage", children: /* @__PURE__ */ jsxs12(
+    /* @__PURE__ */ jsx15("div", { className: "sb-svg-stage", children: /* @__PURE__ */ jsxs13(
       "svg",
       {
         ref: svgRef,
@@ -8968,26 +10203,26 @@ function InfographicView({ artifact, onOpenChunk }) {
         viewBox: `0 0 ${W} ${H}`,
         style: { display: "block", background: "var(--sb-bg)" },
         children: [
-          /* @__PURE__ */ jsx14("title", { id: titleId, children: spec.title || "Infographic" }),
-          /* @__PURE__ */ jsx14("desc", { id: descId, children: spec.subtitle || `Structured ${layout} infographic with ${blocks.length} cited items.` }),
-          /* @__PURE__ */ jsxs12("defs", { children: [
-            /* @__PURE__ */ jsxs12("linearGradient", { id: `sb-top-grad-${uid}`, x1: "0%", y1: "0%", x2: "100%", y2: "0%", children: [
-              /* @__PURE__ */ jsx14("stop", { offset: "0%", stopColor: accentAt(0) }),
-              /* @__PURE__ */ jsx14("stop", { offset: "50%", stopColor: accentAt(1) }),
-              /* @__PURE__ */ jsx14("stop", { offset: "100%", stopColor: accentAt(2) })
+          /* @__PURE__ */ jsx15("title", { id: titleId, children: spec.title || "Infographic" }),
+          /* @__PURE__ */ jsx15("desc", { id: descId, children: spec.subtitle || `Structured ${layout} infographic with ${blocks.length} cited items.` }),
+          /* @__PURE__ */ jsxs13("defs", { children: [
+            /* @__PURE__ */ jsxs13("linearGradient", { id: `sb-top-grad-${uid}`, x1: "0%", y1: "0%", x2: "100%", y2: "0%", children: [
+              /* @__PURE__ */ jsx15("stop", { offset: "0%", stopColor: accentAt(0) }),
+              /* @__PURE__ */ jsx15("stop", { offset: "50%", stopColor: accentAt(1) }),
+              /* @__PURE__ */ jsx15("stop", { offset: "100%", stopColor: accentAt(2) })
             ] }),
-            /* @__PURE__ */ jsxs12("linearGradient", { id: `sb-hero-wash-${uid}`, x1: "0%", y1: "0%", x2: "100%", y2: "100%", children: [
-              /* @__PURE__ */ jsx14("stop", { offset: "0%", stopColor: accentAt(0), stopOpacity: "0.11" }),
-              /* @__PURE__ */ jsx14("stop", { offset: "48%", stopColor: "var(--sb-surface)", stopOpacity: "1" }),
-              /* @__PURE__ */ jsx14("stop", { offset: "100%", stopColor: "var(--sb-surface)", stopOpacity: "1" })
+            /* @__PURE__ */ jsxs13("linearGradient", { id: `sb-hero-wash-${uid}`, x1: "0%", y1: "0%", x2: "100%", y2: "100%", children: [
+              /* @__PURE__ */ jsx15("stop", { offset: "0%", stopColor: accentAt(0), stopOpacity: "0.11" }),
+              /* @__PURE__ */ jsx15("stop", { offset: "48%", stopColor: "var(--sb-surface)", stopOpacity: "1" }),
+              /* @__PURE__ */ jsx15("stop", { offset: "100%", stopColor: "var(--sb-surface)", stopOpacity: "1" })
             ] }),
-            /* @__PURE__ */ jsxs12("pattern", { id: `sb-bayer-grid-${uid}`, width: "8", height: "8", patternUnits: "userSpaceOnUse", children: [
-              /* @__PURE__ */ jsx14("rect", { x: "0", y: "0", width: "1.5", height: "1.5", fill: accentAt(0), fillOpacity: "0.22" }),
-              /* @__PURE__ */ jsx14("rect", { x: "4", y: "4", width: "1.5", height: "1.5", fill: accentAt(1), fillOpacity: "0.18" })
+            /* @__PURE__ */ jsxs13("pattern", { id: `sb-bayer-grid-${uid}`, width: "8", height: "8", patternUnits: "userSpaceOnUse", children: [
+              /* @__PURE__ */ jsx15("rect", { x: "0", y: "0", width: "1.5", height: "1.5", fill: accentAt(0), fillOpacity: "0.22" }),
+              /* @__PURE__ */ jsx15("rect", { x: "4", y: "4", width: "1.5", height: "1.5", fill: accentAt(1), fillOpacity: "0.18" })
             ] })
           ] }),
-          /* @__PURE__ */ jsx14("rect", { x: "0", y: "0", width: W, height: H, fill: "var(--sb-bg)" }),
-          /* @__PURE__ */ jsx14("rect", { x: "0", y: "0", width: W, height: "92", fill: `url(#sb-bayer-grid-${uid})`, opacity: "0.7" }),
+          /* @__PURE__ */ jsx15("rect", { x: "0", y: "0", width: W, height: H, fill: "var(--sb-bg)" }),
+          /* @__PURE__ */ jsx15("rect", { x: "0", y: "0", width: W, height: "92", fill: `url(#sb-bayer-grid-${uid})`, opacity: "0.7" }),
           renderHeader(),
           layout === "stat-grid" ? renderBentoLayout() : null,
           layout === "timeline" ? renderTimelineLayout() : null,
@@ -8998,21 +10233,21 @@ function InfographicView({ artifact, onOpenChunk }) {
         ]
       }
     ) }),
-    selectedBlock ? /* @__PURE__ */ jsxs12("div", { className: "sb-inf-detail", children: [
-      /* @__PURE__ */ jsxs12("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }, children: [
-        /* @__PURE__ */ jsxs12("div", { style: { display: "flex", alignItems: "center", gap: 8, minWidth: 0 }, children: [
-          selectedBlock._metric?.display ? /* @__PURE__ */ jsx14("span", { className: "sb-mono", style: { fontWeight: 750, fontSize: 13, color: accentAt(selectedBlock._idx) }, children: selectedBlock._metric.display }) : null,
-          /* @__PURE__ */ jsx14("span", { style: { fontWeight: 650, color: "var(--ui-text-primary)", fontSize: 12.5 }, children: selectedBlock.heading })
+    selectedBlock ? /* @__PURE__ */ jsxs13("div", { className: "sb-inf-detail", children: [
+      /* @__PURE__ */ jsxs13("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }, children: [
+        /* @__PURE__ */ jsxs13("div", { style: { display: "flex", alignItems: "center", gap: 8, minWidth: 0 }, children: [
+          selectedBlock._metric?.display ? /* @__PURE__ */ jsx15("span", { className: "sb-mono", style: { fontWeight: 750, fontSize: 13, color: accentAt(selectedBlock._idx) }, children: selectedBlock._metric.display }) : null,
+          /* @__PURE__ */ jsx15("span", { style: { fontWeight: 650, color: "var(--ui-text-primary)", fontSize: 12.5 }, children: selectedBlock.heading })
         ] }),
-        /* @__PURE__ */ jsxs12("div", { style: { display: "flex", alignItems: "center", gap: 6 }, children: [
-          (selectedBlock.cites || []).map((cid) => /* @__PURE__ */ jsxs12(
+        /* @__PURE__ */ jsxs13("div", { style: { display: "flex", alignItems: "center", gap: 6 }, children: [
+          (selectedBlock.cites || []).map((cid) => /* @__PURE__ */ jsxs13(
             "button",
             {
               type: "button",
               className: "sb-btn",
               onClick: () => onOpenChunk?.(cid),
               children: [
-                /* @__PURE__ */ jsx14(Icon, { name: "BookOpen", size: 12 }),
+                /* @__PURE__ */ jsx15(Icon, { name: "BookOpen", size: 12 }),
                 " Inspect Passage [",
                 enriched.citeNum[cid] || 1,
                 "]"
@@ -9020,21 +10255,21 @@ function InfographicView({ artifact, onOpenChunk }) {
             },
             cid
           )),
-          /* @__PURE__ */ jsx14("button", { type: "button", className: "sb-btn sb-btn-ghost sb-btn-icon", onClick: () => setSelectedIdx(null), "aria-label": "Close detail", children: /* @__PURE__ */ jsx14(Icon, { name: "X", size: 12 }) })
+          /* @__PURE__ */ jsx15("button", { type: "button", className: "sb-btn sb-btn-ghost sb-btn-icon", onClick: () => setSelectedIdx(null), "aria-label": "Close detail", children: /* @__PURE__ */ jsx15(Icon, { name: "X", size: 12 }) })
         ] })
       ] }),
-      /* @__PURE__ */ jsx14("div", { style: { fontSize: 12, color: "var(--ui-text-secondary)", lineHeight: 1.5 }, children: selectedBlock.body })
+      /* @__PURE__ */ jsx15("div", { style: { fontSize: 12, color: "var(--ui-text-secondary)", lineHeight: 1.5 }, children: selectedBlock.body })
     ] }) : null,
-    /* @__PURE__ */ jsxs12("div", { style: { display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }, children: [
-      /* @__PURE__ */ jsx14("span", { style: { fontSize: 11.5, color: "var(--ui-text-tertiary)" }, children: "Cited passages:" }),
-      enriched.citeOrder.map((cid, idx) => /* @__PURE__ */ jsx14("button", { type: "button", className: "sb-cite", onClick: () => onOpenChunk?.(cid), title: `Inspect ${cid}`, children: idx + 1 }, cid))
+    /* @__PURE__ */ jsxs13("div", { style: { display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }, children: [
+      /* @__PURE__ */ jsx15("span", { style: { fontSize: 11.5, color: "var(--ui-text-tertiary)" }, children: "Cited passages:" }),
+      enriched.citeOrder.map((cid, idx) => /* @__PURE__ */ jsx15("button", { type: "button", className: "sb-cite", onClick: () => onOpenChunk?.(cid), title: `Inspect ${cid}`, children: idx + 1 }, cid))
     ] })
   ] });
 }
 
 // desktop-src/components/renderers/DataTableView.jsx
-import { Fragment as Fragment8, useMemo as useMemo3, useState as useState10 } from "react";
-import { Fragment as Fragment9, jsx as jsx15, jsxs as jsxs13 } from "react/jsx-runtime";
+import { Fragment as Fragment9, useMemo as useMemo3, useState as useState11 } from "react";
+import { Fragment as Fragment10, jsx as jsx16, jsxs as jsxs14 } from "react/jsx-runtime";
 var BADGE_TONES = [
   { color: "#3b82f6", bg: "rgba(59, 130, 246, 0.13)", border: "rgba(59, 130, 246, 0.30)" },
   { color: "#10b981", bg: "rgba(16, 185, 129, 0.13)", border: "rgba(16, 185, 129, 0.30)" },
@@ -9090,15 +10325,15 @@ function barColorForGroup(group) {
 function DataTableView({ artifact, onOpenChunk }) {
   const cols = artifact?.spec?.columns || [];
   const rows = artifact?.spec?.rows || [];
-  const [query, setQuery] = useState10("");
-  const [sort, setSort] = useState10({ key: null, dir: "asc" });
-  const [viewMode, setViewMode] = useState10("table");
-  const [density, setDensity] = useState10("comfortable");
-  const [activeFacet, setActiveFacet] = useState10("ALL");
-  const [metricsOnly, setMetricsOnly] = useState10(false);
-  const [expandedRowId, setExpandedRowId] = useState10(null);
-  const [hiddenCols, setHiddenCols] = useState10({});
-  const [showColMenu, setShowColMenu] = useState10(false);
+  const [query, setQuery] = useState11("");
+  const [sort, setSort] = useState11({ key: null, dir: "asc" });
+  const [viewMode, setViewMode] = useState11("table");
+  const [density, setDensity] = useState11("comfortable");
+  const [activeFacet, setActiveFacet] = useState11("ALL");
+  const [metricsOnly, setMetricsOnly] = useState11(false);
+  const [expandedRowId, setExpandedRowId] = useState11(null);
+  const [hiddenCols, setHiddenCols] = useState11({});
+  const [showColMenu, setShowColMenu] = useState11(false);
   const meta = useMemo3(() => {
     const colRoles = {};
     let facetCol = null;
@@ -9216,7 +10451,7 @@ function DataTableView({ artifact, onOpenChunk }) {
     return list;
   }, [rows, query, sort, activeFacet, metricsOnly, meta.facetCol, meta.metricCol]);
   if (!cols.length) {
-    return /* @__PURE__ */ jsx15("div", { className: "sb-empty", children: "No table columns available." });
+    return /* @__PURE__ */ jsx16("div", { className: "sb-empty", children: "No table columns available." });
   }
   function toggleSort(key) {
     setSort((prev) => {
@@ -9271,38 +10506,38 @@ function DataTableView({ artifact, onOpenChunk }) {
     if (role === "badge") {
       const tone = hashTone(val);
       const label = cleanSourceLabel(val);
-      return /* @__PURE__ */ jsxs13(
+      return /* @__PURE__ */ jsxs14(
         "span",
         {
           className: "sb-dt-badge",
           title: String(val),
           style: { background: tone.bg, borderColor: tone.border, color: tone.color },
           children: [
-            /* @__PURE__ */ jsx15("span", { className: "sb-dt-dot", style: { background: tone.color } }),
-            /* @__PURE__ */ jsx15("span", { className: "sb-dt-badge-txt", children: label })
+            /* @__PURE__ */ jsx16("span", { className: "sb-dt-dot", style: { background: tone.color } }),
+            /* @__PURE__ */ jsx16("span", { className: "sb-dt-badge-txt", children: label })
           ]
         }
       );
     }
     if (role === "tag") {
-      return /* @__PURE__ */ jsx15("span", { className: "sb-dt-tag", title: String(val), children: String(val) });
+      return /* @__PURE__ */ jsx16("span", { className: "sb-dt-tag", title: String(val), children: String(val) });
     }
     if (role === "metric") {
       const pm = parseCellMetric(val);
       if (!pm.isMetric) {
-        return /* @__PURE__ */ jsx15("span", { className: "sb-dt-qual", children: pm.display });
+        return /* @__PURE__ */ jsx16("span", { className: "sb-dt-qual", children: pm.display });
       }
       const ratio = metricRatio(pm);
       const color = barColorForGroup(pm.group);
-      return /* @__PURE__ */ jsxs13("div", { className: "sb-dt-metric-cell", children: [
-        /* @__PURE__ */ jsx15("span", { className: "sb-mono sb-dt-metric-val", style: { color }, children: pm.display }),
-        /* @__PURE__ */ jsx15("div", { className: "sb-dt-bar-track", children: /* @__PURE__ */ jsx15("div", { className: "sb-dt-bar-fill", style: { width: `${Math.round(ratio * 100)}%`, background: color } }) })
+      return /* @__PURE__ */ jsxs14("div", { className: "sb-dt-metric-cell", children: [
+        /* @__PURE__ */ jsx16("span", { className: "sb-mono sb-dt-metric-val", style: { color }, children: pm.display }),
+        /* @__PURE__ */ jsx16("div", { className: "sb-dt-bar-track", children: /* @__PURE__ */ jsx16("div", { className: "sb-dt-bar-fill", style: { width: `${Math.round(ratio * 100)}%`, background: color } }) })
       ] });
     }
     if (role === "url" && /^https?:\/\//i.test(String(val))) {
-      return /* @__PURE__ */ jsx15("a", { className: "sb-link", href: String(val), target: "_blank", rel: "noreferrer", onClick: (e) => e.stopPropagation(), children: String(val).replace(/^https?:\/\/(www\.)?/, "").slice(0, 34) });
+      return /* @__PURE__ */ jsx16("a", { className: "sb-link", href: String(val), target: "_blank", rel: "noreferrer", onClick: (e) => e.stopPropagation(), children: String(val).replace(/^https?:\/\/(www\.)?/, "").slice(0, 34) });
     }
-    return /* @__PURE__ */ jsx15("div", { className: density === "compact" ? "sb-dt-clamp-1" : "sb-dt-clamp-2", children: String(val) });
+    return /* @__PURE__ */ jsx16("div", { className: density === "compact" ? "sb-dt-clamp-1" : "sb-dt-clamp-2", children: String(val) });
   }
   const chartGroups = useMemo3(() => {
     const visibleIds = new Set(filtered.map((r) => r.id));
@@ -9329,36 +10564,36 @@ function DataTableView({ artifact, onOpenChunk }) {
     }));
   }, [meta.chartEntries, filtered]);
   const pctQuantified = rows.length ? Math.round(meta.quantifiedCount / rows.length * 100) : 0;
-  return /* @__PURE__ */ jsxs13("div", { className: "sb-dt-root", children: [
-    /* @__PURE__ */ jsxs13("div", { className: "sb-dt-kpis", children: [
-      /* @__PURE__ */ jsxs13("div", { className: "sb-dt-kpi", children: [
-        /* @__PURE__ */ jsx15("div", { className: "sb-dt-kpi-lbl", children: "Rows" }),
-        /* @__PURE__ */ jsx15("div", { className: "sb-dt-kpi-val sb-mono", children: filtered.length === rows.length ? rows.length : `${filtered.length} / ${rows.length}` })
+  return /* @__PURE__ */ jsxs14("div", { className: "sb-dt-root", children: [
+    /* @__PURE__ */ jsxs14("div", { className: "sb-dt-kpis", children: [
+      /* @__PURE__ */ jsxs14("div", { className: "sb-dt-kpi", children: [
+        /* @__PURE__ */ jsx16("div", { className: "sb-dt-kpi-lbl", children: "Rows" }),
+        /* @__PURE__ */ jsx16("div", { className: "sb-dt-kpi-val sb-mono", children: filtered.length === rows.length ? rows.length : `${filtered.length} / ${rows.length}` })
       ] }),
-      /* @__PURE__ */ jsxs13("div", { className: "sb-dt-kpi", children: [
-        /* @__PURE__ */ jsx15("div", { className: "sb-dt-kpi-lbl", children: "Quantified" }),
-        /* @__PURE__ */ jsxs13("div", { style: { display: "flex", alignItems: "center", gap: 8 }, children: [
-          /* @__PURE__ */ jsxs13("span", { className: "sb-dt-kpi-val sb-mono", style: { color: "#10b981" }, children: [
+      /* @__PURE__ */ jsxs14("div", { className: "sb-dt-kpi", children: [
+        /* @__PURE__ */ jsx16("div", { className: "sb-dt-kpi-lbl", children: "Quantified" }),
+        /* @__PURE__ */ jsxs14("div", { style: { display: "flex", alignItems: "center", gap: 8 }, children: [
+          /* @__PURE__ */ jsxs14("span", { className: "sb-dt-kpi-val sb-mono", style: { color: "#10b981" }, children: [
             meta.quantifiedCount,
             "/",
             rows.length
           ] }),
-          /* @__PURE__ */ jsx15("div", { className: "sb-dt-bar-track", style: { flex: 1, maxWidth: 68 }, children: /* @__PURE__ */ jsx15("div", { className: "sb-dt-bar-fill", style: { width: `${pctQuantified}%`, background: "#10b981" } }) })
+          /* @__PURE__ */ jsx16("div", { className: "sb-dt-bar-track", style: { flex: 1, maxWidth: 68 }, children: /* @__PURE__ */ jsx16("div", { className: "sb-dt-bar-fill", style: { width: `${pctQuantified}%`, background: "#10b981" } }) })
         ] })
       ] }),
-      /* @__PURE__ */ jsxs13("div", { className: "sb-dt-kpi", children: [
-        /* @__PURE__ */ jsx15("div", { className: "sb-dt-kpi-lbl", children: "Sources" }),
-        /* @__PURE__ */ jsx15("div", { className: "sb-dt-kpi-val sb-mono", children: meta.distinctSources })
+      /* @__PURE__ */ jsxs14("div", { className: "sb-dt-kpi", children: [
+        /* @__PURE__ */ jsx16("div", { className: "sb-dt-kpi-lbl", children: "Sources" }),
+        /* @__PURE__ */ jsx16("div", { className: "sb-dt-kpi-val sb-mono", children: meta.distinctSources })
       ] }),
-      /* @__PURE__ */ jsxs13("div", { className: "sb-dt-kpi", children: [
-        /* @__PURE__ */ jsx15("div", { className: "sb-dt-kpi-lbl", children: "Peak Metric" }),
-        /* @__PURE__ */ jsx15("div", { className: "sb-dt-kpi-val sb-mono", style: { color: "var(--ui-accent)" }, children: meta.peakMetric ? meta.peakMetric.display : `${cols.length} cols` })
+      /* @__PURE__ */ jsxs14("div", { className: "sb-dt-kpi", children: [
+        /* @__PURE__ */ jsx16("div", { className: "sb-dt-kpi-lbl", children: "Peak Metric" }),
+        /* @__PURE__ */ jsx16("div", { className: "sb-dt-kpi-val sb-mono", style: { color: "var(--ui-accent)" }, children: meta.peakMetric ? meta.peakMetric.display : `${cols.length} cols` })
       ] })
     ] }),
-    /* @__PURE__ */ jsxs13("div", { className: "sb-dt-toolbar", children: [
-      /* @__PURE__ */ jsxs13("div", { className: "sb-dt-search-wrap", children: [
-        /* @__PURE__ */ jsx15(Icon, { name: "Search", size: 13, style: { color: "var(--ui-text-tertiary)", flexShrink: 0 } }),
-        /* @__PURE__ */ jsx15(
+    /* @__PURE__ */ jsxs14("div", { className: "sb-dt-toolbar", children: [
+      /* @__PURE__ */ jsxs14("div", { className: "sb-dt-search-wrap", children: [
+        /* @__PURE__ */ jsx16(Icon, { name: "Search", size: 13, style: { color: "var(--ui-text-tertiary)", flexShrink: 0 } }),
+        /* @__PURE__ */ jsx16(
           "input",
           {
             className: "sb-dt-search",
@@ -9368,24 +10603,24 @@ function DataTableView({ artifact, onOpenChunk }) {
             "aria-label": "Filter table rows"
           }
         ),
-        query ? /* @__PURE__ */ jsx15("button", { type: "button", className: "sb-dt-clear", onClick: () => setQuery(""), "aria-label": "Clear filter", children: /* @__PURE__ */ jsx15(Icon, { name: "X", size: 12 }) }) : null
+        query ? /* @__PURE__ */ jsx16("button", { type: "button", className: "sb-dt-clear", onClick: () => setQuery(""), "aria-label": "Clear filter", children: /* @__PURE__ */ jsx16(Icon, { name: "X", size: 12 }) }) : null
       ] }),
-      /* @__PURE__ */ jsxs13("div", { className: "sb-seg", role: "group", "aria-label": "Data view mode", children: [
-        /* @__PURE__ */ jsxs13("button", { type: "button", className: "sb-seg-btn", "data-active": viewMode === "table", onClick: () => setViewMode("table"), children: [
-          /* @__PURE__ */ jsx15(Icon, { name: "Table", size: 12 }),
+      /* @__PURE__ */ jsxs14("div", { className: "sb-seg", role: "group", "aria-label": "Data view mode", children: [
+        /* @__PURE__ */ jsxs14("button", { type: "button", className: "sb-seg-btn", "data-active": viewMode === "table", onClick: () => setViewMode("table"), children: [
+          /* @__PURE__ */ jsx16(Icon, { name: "Table", size: 12 }),
           " Table"
         ] }),
-        /* @__PURE__ */ jsxs13("button", { type: "button", className: "sb-seg-btn", "data-active": viewMode === "cards", onClick: () => setViewMode("cards"), children: [
-          /* @__PURE__ */ jsx15(Icon, { name: "LayoutGrid", size: 12 }),
+        /* @__PURE__ */ jsxs14("button", { type: "button", className: "sb-seg-btn", "data-active": viewMode === "cards", onClick: () => setViewMode("cards"), children: [
+          /* @__PURE__ */ jsx16(Icon, { name: "LayoutGrid", size: 12 }),
           " Cards"
         ] }),
-        /* @__PURE__ */ jsxs13("button", { type: "button", className: "sb-seg-btn", "data-active": viewMode === "chart", onClick: () => setViewMode("chart"), children: [
-          /* @__PURE__ */ jsx15(Icon, { name: "BarChart2", size: 12 }),
+        /* @__PURE__ */ jsxs14("button", { type: "button", className: "sb-seg-btn", "data-active": viewMode === "chart", onClick: () => setViewMode("chart"), children: [
+          /* @__PURE__ */ jsx16(Icon, { name: "BarChart2", size: 12 }),
           " Chart"
         ] })
       ] }),
-      viewMode === "table" ? /* @__PURE__ */ jsxs13("div", { style: { display: "flex", gap: 5, position: "relative" }, children: [
-        /* @__PURE__ */ jsxs13(
+      viewMode === "table" ? /* @__PURE__ */ jsxs14("div", { style: { display: "flex", gap: 5, position: "relative" }, children: [
+        /* @__PURE__ */ jsxs14(
           "button",
           {
             type: "button",
@@ -9393,13 +10628,13 @@ function DataTableView({ artifact, onOpenChunk }) {
             onClick: () => setDensity((d) => d === "comfortable" ? "compact" : "comfortable"),
             title: "Toggle row density",
             children: [
-              /* @__PURE__ */ jsx15(Icon, { name: "List", size: 12 }),
+              /* @__PURE__ */ jsx16(Icon, { name: "List", size: 12 }),
               " ",
               density === "comfortable" ? "Comfortable" : "Compact"
             ]
           }
         ),
-        /* @__PURE__ */ jsxs13(
+        /* @__PURE__ */ jsxs14(
           "button",
           {
             type: "button",
@@ -9408,15 +10643,15 @@ function DataTableView({ artifact, onOpenChunk }) {
             onClick: () => setShowColMenu((v) => !v),
             title: "Show or hide columns",
             children: [
-              /* @__PURE__ */ jsx15(Icon, { name: "Columns3", size: 12 }),
+              /* @__PURE__ */ jsx16(Icon, { name: "Columns3", size: 12 }),
               " Columns"
             ]
           }
         ),
-        showColMenu ? /* @__PURE__ */ jsxs13("div", { className: "sb-dt-col-menu", children: [
-          /* @__PURE__ */ jsx15("div", { style: { fontSize: 10.5, fontWeight: 650, color: "var(--ui-text-tertiary)", padding: "2px 6px 4px", textTransform: "uppercase", letterSpacing: "0.05em" }, children: "Visible Columns" }),
-          cols.map((c) => /* @__PURE__ */ jsxs13("label", { className: "sb-dt-col-opt", children: [
-            /* @__PURE__ */ jsx15(
+        showColMenu ? /* @__PURE__ */ jsxs14("div", { className: "sb-dt-col-menu", children: [
+          /* @__PURE__ */ jsx16("div", { style: { fontSize: 10.5, fontWeight: 650, color: "var(--ui-text-tertiary)", padding: "2px 6px 4px", textTransform: "uppercase", letterSpacing: "0.05em" }, children: "Visible Columns" }),
+          cols.map((c) => /* @__PURE__ */ jsxs14("label", { className: "sb-dt-col-opt", children: [
+            /* @__PURE__ */ jsx16(
               "input",
               {
                 type: "checkbox",
@@ -9426,12 +10661,12 @@ function DataTableView({ artifact, onOpenChunk }) {
                 onChange: () => toggleCol(c.key)
               }
             ),
-            /* @__PURE__ */ jsx15("span", { children: c.label || c.key })
+            /* @__PURE__ */ jsx16("span", { children: c.label || c.key })
           ] }, c.key))
         ] }) : null
       ] }) : null,
-      /* @__PURE__ */ jsxs13("div", { style: { display: "flex", gap: 5 }, children: [
-        /* @__PURE__ */ jsxs13(
+      /* @__PURE__ */ jsxs14("div", { style: { display: "flex", gap: 5 }, children: [
+        /* @__PURE__ */ jsxs14(
           "button",
           {
             type: "button",
@@ -9442,24 +10677,24 @@ function DataTableView({ artifact, onOpenChunk }) {
             },
             title: "Copy filtered rows as Markdown",
             children: [
-              /* @__PURE__ */ jsx15(Icon, { name: "Copy", size: 12 }),
+              /* @__PURE__ */ jsx16(Icon, { name: "Copy", size: 12 }),
               " MD"
             ]
           }
         ),
-        /* @__PURE__ */ jsxs13("button", { type: "button", className: "sb-btn", onClick: exportCsv, title: "Download CSV", children: [
-          /* @__PURE__ */ jsx15(Icon, { name: "Download", size: 12 }),
+        /* @__PURE__ */ jsxs14("button", { type: "button", className: "sb-btn", onClick: exportCsv, title: "Download CSV", children: [
+          /* @__PURE__ */ jsx16(Icon, { name: "Download", size: 12 }),
           " CSV"
         ] }),
-        /* @__PURE__ */ jsxs13("button", { type: "button", className: "sb-btn", onClick: exportJson, title: "Download JSON", children: [
-          /* @__PURE__ */ jsx15(Icon, { name: "FileJson", size: 12 }),
+        /* @__PURE__ */ jsxs14("button", { type: "button", className: "sb-btn", onClick: exportJson, title: "Download JSON", children: [
+          /* @__PURE__ */ jsx16(Icon, { name: "FileJson", size: 12 }),
           " JSON"
         ] })
       ] })
     ] }),
-    meta.facetCounts.length > 1 || meta.quantifiedCount > 0 ? /* @__PURE__ */ jsxs13("div", { className: "sb-dt-facets", children: [
-      meta.facetCounts.length > 1 ? /* @__PURE__ */ jsxs13(Fragment9, { children: [
-        /* @__PURE__ */ jsxs13(
+    meta.facetCounts.length > 1 || meta.quantifiedCount > 0 ? /* @__PURE__ */ jsxs14("div", { className: "sb-dt-facets", children: [
+      meta.facetCounts.length > 1 ? /* @__PURE__ */ jsxs14(Fragment10, { children: [
+        /* @__PURE__ */ jsxs14(
           "button",
           {
             type: "button",
@@ -9468,11 +10703,11 @@ function DataTableView({ artifact, onOpenChunk }) {
             onClick: () => setActiveFacet("ALL"),
             children: [
               "All ",
-              /* @__PURE__ */ jsx15("span", { className: "sb-dt-facet-n", children: rows.length })
+              /* @__PURE__ */ jsx16("span", { className: "sb-dt-facet-n", children: rows.length })
             ]
           }
         ),
-        meta.facetCounts.map((f) => /* @__PURE__ */ jsxs13(
+        meta.facetCounts.map((f) => /* @__PURE__ */ jsxs14(
           "button",
           {
             type: "button",
@@ -9481,15 +10716,15 @@ function DataTableView({ artifact, onOpenChunk }) {
             onClick: () => setActiveFacet((prev) => prev === f.value ? "ALL" : f.value),
             title: f.value,
             children: [
-              /* @__PURE__ */ jsx15("span", { className: "sb-dt-dot", style: { background: f.tone.color } }),
-              /* @__PURE__ */ jsx15("span", { children: f.label.length > 19 ? f.label.slice(0, 17).trimEnd() + "..." : f.label }),
-              /* @__PURE__ */ jsx15("span", { className: "sb-dt-facet-n", children: f.count })
+              /* @__PURE__ */ jsx16("span", { className: "sb-dt-dot", style: { background: f.tone.color } }),
+              /* @__PURE__ */ jsx16("span", { children: f.label.length > 19 ? f.label.slice(0, 17).trimEnd() + "..." : f.label }),
+              /* @__PURE__ */ jsx16("span", { className: "sb-dt-facet-n", children: f.count })
             ]
           },
           f.value
         ))
       ] }) : null,
-      meta.quantifiedCount > 0 && meta.quantifiedCount < rows.length ? /* @__PURE__ */ jsxs13(
+      meta.quantifiedCount > 0 && meta.quantifiedCount < rows.length ? /* @__PURE__ */ jsxs14(
         "button",
         {
           type: "button",
@@ -9499,28 +10734,28 @@ function DataTableView({ artifact, onOpenChunk }) {
           onClick: () => setMetricsOnly((v) => !v),
           title: "Show only rows with quantified numeric metrics",
           children: [
-            /* @__PURE__ */ jsx15(Icon, { name: "Filter", size: 11 }),
+            /* @__PURE__ */ jsx16(Icon, { name: "Filter", size: 11 }),
             " Metrics only ",
-            /* @__PURE__ */ jsx15("span", { className: "sb-dt-facet-n", children: meta.quantifiedCount })
+            /* @__PURE__ */ jsx16("span", { className: "sb-dt-facet-n", children: meta.quantifiedCount })
           ]
         }
       ) : null
     ] }) : null,
-    viewMode === "table" ? /* @__PURE__ */ jsx15("div", { className: "sb-table-wrap sb-scroll sb-dt-table-stage", children: /* @__PURE__ */ jsxs13("table", { className: "sb-table", "data-density": density, children: [
-      /* @__PURE__ */ jsx15("thead", { children: /* @__PURE__ */ jsxs13("tr", { children: [
-        /* @__PURE__ */ jsx15("th", { style: { width: 28, cursor: "default" } }),
+    viewMode === "table" ? /* @__PURE__ */ jsx16("div", { className: "sb-table-wrap sb-scroll sb-dt-table-stage", children: /* @__PURE__ */ jsxs14("table", { className: "sb-table", "data-density": density, children: [
+      /* @__PURE__ */ jsx16("thead", { children: /* @__PURE__ */ jsxs14("tr", { children: [
+        /* @__PURE__ */ jsx16("th", { style: { width: 28, cursor: "default" } }),
         visibleCols.map((c) => {
           const isMetric = meta.colRoles[c.key] === "metric";
           const active = sort.key === c.key;
-          return /* @__PURE__ */ jsx15(
+          return /* @__PURE__ */ jsx16(
             "th",
             {
               "data-sorted": active ? sort.dir : void 0,
               style: { textAlign: isMetric ? "right" : "left" },
               onClick: () => toggleSort(c.key),
-              children: /* @__PURE__ */ jsxs13("span", { className: "sb-dt-th-inner", style: { justifyContent: isMetric ? "flex-end" : "flex-start" }, children: [
-                /* @__PURE__ */ jsx15("span", { children: c.label || c.key }),
-                /* @__PURE__ */ jsx15(
+              children: /* @__PURE__ */ jsxs14("span", { className: "sb-dt-th-inner", style: { justifyContent: isMetric ? "flex-end" : "flex-start" }, children: [
+                /* @__PURE__ */ jsx16("span", { children: c.label || c.key }),
+                /* @__PURE__ */ jsx16(
                   Icon,
                   {
                     name: active ? sort.dir === "asc" ? "ArrowUp" : "ArrowDown" : "ArrowUpDown",
@@ -9533,23 +10768,23 @@ function DataTableView({ artifact, onOpenChunk }) {
             c.key
           );
         }),
-        /* @__PURE__ */ jsx15("th", { style: { width: 82, textAlign: "right", cursor: "default" }, children: "Actions" })
+        /* @__PURE__ */ jsx16("th", { style: { width: 82, textAlign: "right", cursor: "default" }, children: "Actions" })
       ] }) }),
-      /* @__PURE__ */ jsx15("tbody", { children: filtered.length === 0 ? /* @__PURE__ */ jsx15("tr", { children: /* @__PURE__ */ jsx15("td", { colSpan: visibleCols.length + 2, style: { textAlign: "center", padding: "32px 16px", color: "var(--ui-text-tertiary)" }, children: "No rows match your current filter." }) }) : filtered.map((r, rIdx) => {
+      /* @__PURE__ */ jsx16("tbody", { children: filtered.length === 0 ? /* @__PURE__ */ jsx16("tr", { children: /* @__PURE__ */ jsx16("td", { colSpan: visibleCols.length + 2, style: { textAlign: "center", padding: "32px 16px", color: "var(--ui-text-tertiary)" }, children: "No rows match your current filter." }) }) : filtered.map((r, rIdx) => {
         const rowKey = r.id || `row-${rIdx}`;
         const isExp = expandedRowId === rowKey;
-        return /* @__PURE__ */ jsxs13(Fragment8, { children: [
-          /* @__PURE__ */ jsxs13(
+        return /* @__PURE__ */ jsxs14(Fragment9, { children: [
+          /* @__PURE__ */ jsxs14(
             "tr",
             {
               className: "sb-dt-row",
               "data-expanded": isExp,
               onClick: () => setExpandedRowId((prev) => prev === rowKey ? null : rowKey),
               children: [
-                /* @__PURE__ */ jsx15("td", { style: { width: 28, color: "var(--ui-text-tertiary)", paddingRight: 4 }, children: /* @__PURE__ */ jsx15(Icon, { name: isExp ? "ChevronDown" : "ChevronRight", size: 13 }) }),
+                /* @__PURE__ */ jsx16("td", { style: { width: 28, color: "var(--ui-text-tertiary)", paddingRight: 4 }, children: /* @__PURE__ */ jsx16(Icon, { name: isExp ? "ChevronDown" : "ChevronRight", size: 13 }) }),
                 visibleCols.map((c) => {
                   const isMetric = meta.colRoles[c.key] === "metric";
-                  return /* @__PURE__ */ jsx15(
+                  return /* @__PURE__ */ jsx16(
                     "td",
                     {
                       className: isMetric ? "sb-num" : void 0,
@@ -9562,8 +10797,8 @@ function DataTableView({ artifact, onOpenChunk }) {
                     c.key
                   );
                 }),
-                /* @__PURE__ */ jsx15("td", { style: { whiteSpace: "nowrap", textAlign: "right" }, children: /* @__PURE__ */ jsxs13("div", { className: "sb-dt-row-actions", children: [
-                  /* @__PURE__ */ jsx15(
+                /* @__PURE__ */ jsx16("td", { style: { whiteSpace: "nowrap", textAlign: "right" }, children: /* @__PURE__ */ jsxs14("div", { className: "sb-dt-row-actions", children: [
+                  /* @__PURE__ */ jsx16(
                     "button",
                     {
                       type: "button",
@@ -9571,10 +10806,10 @@ function DataTableView({ artifact, onOpenChunk }) {
                       onClick: (e) => copyRow(e, r),
                       title: "Copy row",
                       "aria-label": "Copy row",
-                      children: /* @__PURE__ */ jsx15(Icon, { name: "Copy", size: 12 })
+                      children: /* @__PURE__ */ jsx16(Icon, { name: "Copy", size: 12 })
                     }
                   ),
-                  (r.cites || []).map((cid, idx) => /* @__PURE__ */ jsx15(
+                  (r.cites || []).map((cid, idx) => /* @__PURE__ */ jsx16(
                     "button",
                     {
                       type: "button",
@@ -9592,15 +10827,15 @@ function DataTableView({ artifact, onOpenChunk }) {
               ]
             }
           ),
-          isExp ? /* @__PURE__ */ jsx15("tr", { className: "sb-dt-detail-row", children: /* @__PURE__ */ jsx15("td", { colSpan: visibleCols.length + 2, children: /* @__PURE__ */ jsxs13("div", { className: "sb-dt-detail-panel", children: [
-            /* @__PURE__ */ jsx15("div", { className: "sb-dt-detail-grid", children: cols.map((c) => /* @__PURE__ */ jsxs13("div", { className: "sb-dt-detail-field", style: meta.colRoles[c.key] === "longtext" ? { gridColumn: "1 / -1" } : void 0, children: [
-              /* @__PURE__ */ jsx15("div", { className: "sb-dt-detail-key", children: c.label || c.key }),
-              /* @__PURE__ */ jsx15("div", { className: "sb-dt-detail-val", children: String(r.cells?.[c.key] ?? "") })
+          isExp ? /* @__PURE__ */ jsx16("tr", { className: "sb-dt-detail-row", children: /* @__PURE__ */ jsx16("td", { colSpan: visibleCols.length + 2, children: /* @__PURE__ */ jsxs14("div", { className: "sb-dt-detail-panel", children: [
+            /* @__PURE__ */ jsx16("div", { className: "sb-dt-detail-grid", children: cols.map((c) => /* @__PURE__ */ jsxs14("div", { className: "sb-dt-detail-field", style: meta.colRoles[c.key] === "longtext" ? { gridColumn: "1 / -1" } : void 0, children: [
+              /* @__PURE__ */ jsx16("div", { className: "sb-dt-detail-key", children: c.label || c.key }),
+              /* @__PURE__ */ jsx16("div", { className: "sb-dt-detail-val", children: String(r.cells?.[c.key] ?? "") })
             ] }, c.key)) }),
-            (r.cites || []).length ? /* @__PURE__ */ jsxs13("div", { style: { display: "flex", alignItems: "center", gap: 6, marginTop: 8, paddingTop: 8, borderTop: "1px solid var(--ui-stroke-tertiary)" }, children: [
-              /* @__PURE__ */ jsx15("span", { style: { fontSize: 11, color: "var(--ui-text-tertiary)" }, children: "Source passages:" }),
-              (r.cites || []).map((cid, idx) => /* @__PURE__ */ jsxs13("button", { type: "button", className: "sb-btn", onClick: () => onOpenChunk?.(cid), children: [
-                /* @__PURE__ */ jsx15(Icon, { name: "BookOpen", size: 12 }),
+            (r.cites || []).length ? /* @__PURE__ */ jsxs14("div", { style: { display: "flex", alignItems: "center", gap: 6, marginTop: 8, paddingTop: 8, borderTop: "1px solid var(--ui-stroke-tertiary)" }, children: [
+              /* @__PURE__ */ jsx16("span", { style: { fontSize: 11, color: "var(--ui-text-tertiary)" }, children: "Source passages:" }),
+              (r.cites || []).map((cid, idx) => /* @__PURE__ */ jsxs14("button", { type: "button", className: "sb-btn", onClick: () => onOpenChunk?.(cid), children: [
+                /* @__PURE__ */ jsx16(Icon, { name: "BookOpen", size: 12 }),
                 " Inspect [",
                 idx + 1,
                 "]"
@@ -9610,82 +10845,82 @@ function DataTableView({ artifact, onOpenChunk }) {
         ] }, rowKey);
       }) })
     ] }) }) : null,
-    viewMode === "cards" ? /* @__PURE__ */ jsx15("div", { className: "sb-dt-cards-grid", children: filtered.map((r, idx) => {
+    viewMode === "cards" ? /* @__PURE__ */ jsx16("div", { className: "sb-dt-cards-grid", children: filtered.map((r, idx) => {
       const facetVal = meta.facetCol ? r.cells?.[meta.facetCol] : "";
       const tone = hashTone(facetVal);
       const pm = meta.metricCol ? parseCellMetric(r.cells?.[meta.metricCol]) : null;
       const tagCol = cols.find((c) => meta.colRoles[c.key] === "tag");
       const bodyCol = cols.find((c) => meta.colRoles[c.key] === "longtext") || cols[cols.length - 1];
-      return /* @__PURE__ */ jsxs13("div", { className: "sb-dt-card", children: [
-        /* @__PURE__ */ jsxs13("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }, children: [
-          facetVal ? /* @__PURE__ */ jsxs13("span", { className: "sb-dt-badge", style: { background: tone.bg, borderColor: tone.border, color: tone.color }, children: [
-            /* @__PURE__ */ jsx15("span", { className: "sb-dt-dot", style: { background: tone.color } }),
-            /* @__PURE__ */ jsx15("span", { className: "sb-dt-badge-txt", children: cleanSourceLabel(facetVal) })
-          ] }) : /* @__PURE__ */ jsx15("span", {}),
-          pm?.isMetric ? /* @__PURE__ */ jsx15("span", { className: "sb-mono", style: { fontSize: 17, fontWeight: 750, color: barColorForGroup(pm.group) }, children: pm.display }) : pm ? /* @__PURE__ */ jsx15("span", { className: "sb-dt-qual", children: pm.display }) : null
+      return /* @__PURE__ */ jsxs14("div", { className: "sb-dt-card", children: [
+        /* @__PURE__ */ jsxs14("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }, children: [
+          facetVal ? /* @__PURE__ */ jsxs14("span", { className: "sb-dt-badge", style: { background: tone.bg, borderColor: tone.border, color: tone.color }, children: [
+            /* @__PURE__ */ jsx16("span", { className: "sb-dt-dot", style: { background: tone.color } }),
+            /* @__PURE__ */ jsx16("span", { className: "sb-dt-badge-txt", children: cleanSourceLabel(facetVal) })
+          ] }) : /* @__PURE__ */ jsx16("span", {}),
+          pm?.isMetric ? /* @__PURE__ */ jsx16("span", { className: "sb-mono", style: { fontSize: 17, fontWeight: 750, color: barColorForGroup(pm.group) }, children: pm.display }) : pm ? /* @__PURE__ */ jsx16("span", { className: "sb-dt-qual", children: pm.display }) : null
         ] }),
-        tagCol && r.cells?.[tagCol.key] ? /* @__PURE__ */ jsx15("div", { style: { fontWeight: 650, fontSize: 13, color: "var(--ui-text-primary)" }, children: String(r.cells[tagCol.key]) }) : null,
-        bodyCol && r.cells?.[bodyCol.key] ? /* @__PURE__ */ jsx15("div", { style: { fontSize: 12.5, color: "var(--ui-text-secondary)", lineHeight: 1.55 }, children: String(r.cells[bodyCol.key]) }) : null,
-        /* @__PURE__ */ jsxs13("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "auto", paddingTop: 8, borderTop: "1px solid var(--ui-stroke-tertiary)" }, children: [
-          /* @__PURE__ */ jsx15("div", { style: { display: "flex", gap: 4, alignItems: "center" }, children: (r.cites || []).map((cid, cIdx) => /* @__PURE__ */ jsx15("button", { type: "button", className: "sb-cite", onClick: () => onOpenChunk?.(cid), title: `Inspect ${cid}`, children: cIdx + 1 }, cid)) }),
-          /* @__PURE__ */ jsxs13("button", { type: "button", className: "sb-btn sb-btn-ghost", onClick: (e) => copyRow(e, r), children: [
-            /* @__PURE__ */ jsx15(Icon, { name: "Copy", size: 11 }),
+        tagCol && r.cells?.[tagCol.key] ? /* @__PURE__ */ jsx16("div", { style: { fontWeight: 650, fontSize: 13, color: "var(--ui-text-primary)" }, children: String(r.cells[tagCol.key]) }) : null,
+        bodyCol && r.cells?.[bodyCol.key] ? /* @__PURE__ */ jsx16("div", { style: { fontSize: 12.5, color: "var(--ui-text-secondary)", lineHeight: 1.55 }, children: String(r.cells[bodyCol.key]) }) : null,
+        /* @__PURE__ */ jsxs14("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "auto", paddingTop: 8, borderTop: "1px solid var(--ui-stroke-tertiary)" }, children: [
+          /* @__PURE__ */ jsx16("div", { style: { display: "flex", gap: 4, alignItems: "center" }, children: (r.cites || []).map((cid, cIdx) => /* @__PURE__ */ jsx16("button", { type: "button", className: "sb-cite", onClick: () => onOpenChunk?.(cid), title: `Inspect ${cid}`, children: cIdx + 1 }, cid)) }),
+          /* @__PURE__ */ jsxs14("button", { type: "button", className: "sb-btn sb-btn-ghost", onClick: (e) => copyRow(e, r), children: [
+            /* @__PURE__ */ jsx16(Icon, { name: "Copy", size: 11 }),
             " Copy"
           ] })
         ] })
       ] }, r.id || idx);
     }) }) : null,
-    viewMode === "chart" ? /* @__PURE__ */ jsx15("div", { className: "sb-dt-chart-stage", children: chartGroups.length === 0 ? /* @__PURE__ */ jsxs13("div", { className: "sb-empty", children: [
-      /* @__PURE__ */ jsx15(Icon, { name: "BarChart2", size: 22 }),
-      /* @__PURE__ */ jsx15("div", { style: { fontWeight: 600, color: "var(--ui-text-secondary)" }, children: "No numeric metrics in current selection" }),
-      /* @__PURE__ */ jsx15("div", { style: { fontSize: 12 }, children: "Clear filters or add quantitative sources to plot visual comparison bars." })
-    ] }) : chartGroups.map((grp) => /* @__PURE__ */ jsxs13("div", { className: "sb-dt-chart-group", children: [
-      /* @__PURE__ */ jsxs13("div", { className: "sb-dt-chart-head", children: [
-        /* @__PURE__ */ jsxs13("span", { style: { display: "inline-flex", alignItems: "center", gap: 7, fontWeight: 650, fontSize: 12, color: "var(--ui-text-primary)" }, children: [
-          /* @__PURE__ */ jsx15("span", { className: "sb-dt-dot", style: { background: grp.color, width: 8, height: 8 } }),
+    viewMode === "chart" ? /* @__PURE__ */ jsx16("div", { className: "sb-dt-chart-stage", children: chartGroups.length === 0 ? /* @__PURE__ */ jsxs14("div", { className: "sb-empty", children: [
+      /* @__PURE__ */ jsx16(Icon, { name: "BarChart2", size: 22 }),
+      /* @__PURE__ */ jsx16("div", { style: { fontWeight: 600, color: "var(--ui-text-secondary)" }, children: "No numeric metrics in current selection" }),
+      /* @__PURE__ */ jsx16("div", { style: { fontSize: 12 }, children: "Clear filters or add quantitative sources to plot visual comparison bars." })
+    ] }) : chartGroups.map((grp) => /* @__PURE__ */ jsxs14("div", { className: "sb-dt-chart-group", children: [
+      /* @__PURE__ */ jsxs14("div", { className: "sb-dt-chart-head", children: [
+        /* @__PURE__ */ jsxs14("span", { style: { display: "inline-flex", alignItems: "center", gap: 7, fontWeight: 650, fontSize: 12, color: "var(--ui-text-primary)" }, children: [
+          /* @__PURE__ */ jsx16("span", { className: "sb-dt-dot", style: { background: grp.color, width: 8, height: 8 } }),
           grp.label
         ] }),
-        /* @__PURE__ */ jsxs13("span", { className: "sb-mono", style: { fontSize: 11, color: "var(--ui-text-tertiary)" }, children: [
+        /* @__PURE__ */ jsxs14("span", { className: "sb-mono", style: { fontSize: 11, color: "var(--ui-text-tertiary)" }, children: [
           grp.entries.length,
           " benchmark",
           grp.entries.length === 1 ? "" : "s"
         ] })
       ] }),
-      /* @__PURE__ */ jsx15("div", { style: { display: "flex", flexDirection: "column", gap: 11 }, children: grp.entries.map((entry, eIdx) => {
+      /* @__PURE__ */ jsx16("div", { style: { display: "flex", flexDirection: "column", gap: 11 }, children: grp.entries.map((entry, eIdx) => {
         const pct = Math.round(metricRatio(entry.metric) * 100);
-        return /* @__PURE__ */ jsxs13("div", { className: "sb-dt-chart-row", children: [
-          /* @__PURE__ */ jsxs13("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }, children: [
-            /* @__PURE__ */ jsxs13("div", { style: { display: "flex", alignItems: "center", gap: 8, minWidth: 0 }, children: [
-              /* @__PURE__ */ jsx15("span", { style: { fontWeight: 600, fontSize: 12.5, color: "var(--ui-text-primary)" }, children: entry.title }),
-              entry.source ? /* @__PURE__ */ jsx15("span", { style: { fontSize: 11, color: "var(--ui-text-tertiary)" }, children: entry.source }) : null
+        return /* @__PURE__ */ jsxs14("div", { className: "sb-dt-chart-row", children: [
+          /* @__PURE__ */ jsxs14("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }, children: [
+            /* @__PURE__ */ jsxs14("div", { style: { display: "flex", alignItems: "center", gap: 8, minWidth: 0 }, children: [
+              /* @__PURE__ */ jsx16("span", { style: { fontWeight: 600, fontSize: 12.5, color: "var(--ui-text-primary)" }, children: entry.title }),
+              entry.source ? /* @__PURE__ */ jsx16("span", { style: { fontSize: 11, color: "var(--ui-text-tertiary)" }, children: entry.source }) : null
             ] }),
-            /* @__PURE__ */ jsxs13("div", { style: { display: "flex", alignItems: "center", gap: 7, flexShrink: 0 }, children: [
-              /* @__PURE__ */ jsx15("span", { className: "sb-mono", style: { fontSize: 14, fontWeight: 750, color: grp.color }, children: entry.metric.display }),
-              (entry.row.cites || []).map((cid, cIdx) => /* @__PURE__ */ jsx15("button", { type: "button", className: "sb-cite", onClick: () => onOpenChunk?.(cid), children: cIdx + 1 }, cid))
+            /* @__PURE__ */ jsxs14("div", { style: { display: "flex", alignItems: "center", gap: 7, flexShrink: 0 }, children: [
+              /* @__PURE__ */ jsx16("span", { className: "sb-mono", style: { fontSize: 14, fontWeight: 750, color: grp.color }, children: entry.metric.display }),
+              (entry.row.cites || []).map((cid, cIdx) => /* @__PURE__ */ jsx16("button", { type: "button", className: "sb-cite", onClick: () => onOpenChunk?.(cid), children: cIdx + 1 }, cid))
             ] })
           ] }),
-          /* @__PURE__ */ jsx15("div", { className: "sb-dt-bar-track", style: { height: 8 }, children: /* @__PURE__ */ jsx15("div", { className: "sb-dt-bar-fill", style: { width: `${pct}%`, background: grp.color } }) }),
-          entry.detail ? /* @__PURE__ */ jsx15("div", { style: { fontSize: 11.5, color: "var(--ui-text-secondary)", lineHeight: 1.45 }, children: entry.detail }) : null
+          /* @__PURE__ */ jsx16("div", { className: "sb-dt-bar-track", style: { height: 8 }, children: /* @__PURE__ */ jsx16("div", { className: "sb-dt-bar-fill", style: { width: `${pct}%`, background: grp.color } }) }),
+          entry.detail ? /* @__PURE__ */ jsx16("div", { style: { fontSize: 11.5, color: "var(--ui-text-secondary)", lineHeight: 1.45 }, children: entry.detail }) : null
         ] }, entry.row.id || eIdx);
       }) })
     ] }, grp.group)) }) : null,
-    /* @__PURE__ */ jsxs13("div", { className: "sb-dt-footer", children: [
-      /* @__PURE__ */ jsxs13("span", { children: [
+    /* @__PURE__ */ jsxs14("div", { className: "sb-dt-footer", children: [
+      /* @__PURE__ */ jsxs14("span", { children: [
         "Showing ",
-        /* @__PURE__ */ jsx15("strong", { className: "sb-mono", children: filtered.length }),
+        /* @__PURE__ */ jsx16("strong", { className: "sb-mono", children: filtered.length }),
         " of ",
-        /* @__PURE__ */ jsx15("strong", { className: "sb-mono", children: rows.length }),
+        /* @__PURE__ */ jsx16("strong", { className: "sb-mono", children: rows.length }),
         " rows",
         sort.key ? ` | Sorted by ${cols.find((c) => c.key === sort.key)?.label || sort.key} (${sort.dir})` : ""
       ] }),
-      /* @__PURE__ */ jsx15("span", { children: viewMode === "table" ? "Click any row to inspect full details" : `${meta.distinctSources} active sources` })
+      /* @__PURE__ */ jsx16("span", { children: viewMode === "table" ? "Click any row to inspect full details" : `${meta.distinctSources} active sources` })
     ] })
   ] });
 }
 
 // desktop-src/components/renderers/SlideDeckView.jsx
-import { useEffect as useEffect9, useRef as useRef8, useState as useState11 } from "react";
-import { Fragment as Fragment10, jsx as jsx16, jsxs as jsxs14 } from "react/jsx-runtime";
+import { useEffect as useEffect11, useRef as useRef8, useState as useState12 } from "react";
+import { Fragment as Fragment11, jsx as jsx17, jsxs as jsxs15 } from "react/jsx-runtime";
 var EDITABLE_LAYOUTS = ["title", "stat", "bento", "comparison", "timeline", "two-col", "bullets", "quote", "image-left", "image-full", "section", "closing"];
 var SLIDE_THEMES = {
   editorial: {
@@ -9774,33 +11009,33 @@ function SlideDeckView({
   onRequestDelete
 }) {
   const slides = artifact?.spec?.slides || [];
-  const [idx, setIdx] = useState11(0);
-  const [showNotes, setShowNotes] = useState11(true);
-  const [presenting, setPresenting] = useState11(false);
-  const [viewMode, setViewMode] = useState11("stage");
-  const [themeKey, setThemeKey] = useState11(() => normalizeThemeKey(artifact?.spec?.theme || artifact?.params?.theme));
-  const [elapsedSec, setElapsedSec] = useState11(0);
-  const [exportingFmt, setExportingFmt] = useState11("");
-  const [moreOpen, setMoreOpen] = useState11(false);
-  const [showArtOverlay, setShowArtOverlay] = useState11(false);
-  const [mediaUrls, setMediaUrls] = useState11({});
-  const [editing, setEditing] = useState11(false);
-  const [savingSlide, setSavingSlide] = useState11(false);
-  const [regenBusy, setRegenBusy] = useState11(false);
-  const [regenStage, setRegenStage] = useState11("");
-  const [editTitle, setEditTitle] = useState11("");
-  const [editLayout, setEditLayout] = useState11("two-col");
-  const [editBody, setEditBody] = useState11("");
-  const [editBullets, setEditBullets] = useState11("");
-  const [editNotes, setEditNotes] = useState11("");
-  const [editImgPrompt, setEditImgPrompt] = useState11("");
-  const [editImgMode, setEditImgMode] = useState11("full_slide");
+  const [idx, setIdx] = useState12(0);
+  const [showNotes, setShowNotes] = useState12(true);
+  const [presenting, setPresenting] = useState12(false);
+  const [viewMode, setViewMode] = useState12("stage");
+  const [themeKey, setThemeKey] = useState12(() => normalizeThemeKey(artifact?.spec?.theme || artifact?.params?.theme));
+  const [elapsedSec, setElapsedSec] = useState12(0);
+  const [exportingFmt, setExportingFmt] = useState12("");
+  const [moreOpen, setMoreOpen] = useState12(false);
+  const [showArtOverlay, setShowArtOverlay] = useState12(false);
+  const [mediaUrls, setMediaUrls] = useState12({});
+  const [editing, setEditing] = useState12(false);
+  const [savingSlide, setSavingSlide] = useState12(false);
+  const [regenBusy, setRegenBusy] = useState12(false);
+  const [regenStage, setRegenStage] = useState12("");
+  const [editTitle, setEditTitle] = useState12("");
+  const [editLayout, setEditLayout] = useState12("two-col");
+  const [editBody, setEditBody] = useState12("");
+  const [editBullets, setEditBullets] = useState12("");
+  const [editNotes, setEditNotes] = useState12("");
+  const [editImgPrompt, setEditImgPrompt] = useState12("");
+  const [editImgMode, setEditImgMode] = useState12("full_slide");
   const cancelRegenRef = useRef8(null);
   const mediaSignature = slides.map((s) => s?.image_file || "").join("|");
-  useEffect9(() => {
+  useEffect11(() => {
     return () => cancelRegenRef.current?.();
   }, []);
-  useEffect9(() => {
+  useEffect11(() => {
     setIdx(0);
     setViewMode("stage");
     setMoreOpen(false);
@@ -9813,7 +11048,7 @@ function SlideDeckView({
       setPresenting(false);
     }
   }, [artifact?.id, autoPresent]);
-  useEffect9(() => {
+  useEffect11(() => {
     const cur = slides[idx];
     if (!cur) return;
     setEditTitle(cur.title || "");
@@ -9824,7 +11059,7 @@ function SlideDeckView({
     setEditImgPrompt(cur.image_prompt || "");
     setEditImgMode(cur.image_mode || (cur.image_file || cur.image_url ? "full_slide" : "full_slide"));
   }, [idx, artifact?.id, artifact?.updated]);
-  useEffect9(() => {
+  useEffect11(() => {
     if (!nbId || !artifact?.id || !slides.length) return void 0;
     let alive = true;
     const files = slides.map((s) => s.image_file).filter(Boolean);
@@ -9850,7 +11085,7 @@ function SlideDeckView({
       alive = false;
     };
   }, [nbId, artifact?.id, mediaSignature]);
-  useEffect9(() => {
+  useEffect11(() => {
     if (!presenting) {
       setElapsedSec(0);
       return void 0;
@@ -9862,7 +11097,7 @@ function SlideDeckView({
     return void 0;
   }, [presenting]);
   if (!slides.length) {
-    return /* @__PURE__ */ jsx16("div", { className: "sb-empty", children: "No slides in this deck." });
+    return /* @__PURE__ */ jsx17("div", { className: "sb-empty", children: "No slides in this deck." });
   }
   const sl = slides[idx] || slides[0];
   const nextSl = slides[idx + 1] || null;
@@ -10029,8 +11264,8 @@ ${s.notes}
     const pct = statVal ? parsePct(statVal) : null;
     const imgSrc = resolveSlideImage(slide);
     if (imgSrc && (slide.image_mode === "full_slide" || layout === "image-full")) {
-      return /* @__PURE__ */ jsxs14("div", { className: "sb-sl-full-art", children: [
-        /* @__PURE__ */ jsx16(
+      return /* @__PURE__ */ jsxs15("div", { className: "sb-sl-full-art", children: [
+        /* @__PURE__ */ jsx17(
           "img",
           {
             src: imgSrc,
@@ -10038,40 +11273,40 @@ ${s.notes}
             style: { width: "100%", height: "100%", objectFit: "cover", display: "block", borderRadius: 8 }
           }
         ),
-        showArtOverlay ? /* @__PURE__ */ jsxs14("div", { className: "sb-sl-art-overlay", children: [
-          /* @__PURE__ */ jsx16("div", { style: { fontWeight: 700, fontSize: large ? 19 : 15, color: "#fff" }, children: slide.title }),
-          bullets.length > 0 ? /* @__PURE__ */ jsx16("ul", { style: { margin: "6px 0 0", paddingLeft: 18, fontSize: large ? 13 : 11.5, color: "#e2e8f0" }, children: bullets.slice(0, 4).map((b, i) => /* @__PURE__ */ jsx16("li", { children: b }, i)) }) : null
+        showArtOverlay ? /* @__PURE__ */ jsxs15("div", { className: "sb-sl-art-overlay", children: [
+          /* @__PURE__ */ jsx17("div", { style: { fontWeight: 700, fontSize: large ? 19 : 15, color: "#fff" }, children: slide.title }),
+          bullets.length > 0 ? /* @__PURE__ */ jsx17("ul", { style: { margin: "6px 0 0", paddingLeft: 18, fontSize: large ? 13 : 11.5, color: "#e2e8f0" }, children: bullets.slice(0, 4).map((b, i) => /* @__PURE__ */ jsx17("li", { children: b }, i)) }) : null
         ] }) : null
       ] });
     }
     if (layout === "title" || layout === "section") {
       if (imgSrc) {
-        return /* @__PURE__ */ jsxs14("div", { className: "sb-sl-hybrid-split", children: [
-          /* @__PURE__ */ jsxs14("div", { style: { display: "flex", flexDirection: "column", gap: 14, justifyContent: "center" }, children: [
-            /* @__PURE__ */ jsxs14("div", { className: "sb-sl-eyebrow", style: { color: theme.accent, borderColor: theme.border, background: theme.cardBg, alignSelf: "flex-start" }, children: [
-              /* @__PURE__ */ jsx16("span", { className: "sb-dt-dot", style: { background: theme.accent } }),
-              /* @__PURE__ */ jsx16("span", { children: layout === "title" ? "SOURCEBOOK PRESENTATION" : "SECTION BREAK" })
+        return /* @__PURE__ */ jsxs15("div", { className: "sb-sl-hybrid-split", children: [
+          /* @__PURE__ */ jsxs15("div", { style: { display: "flex", flexDirection: "column", gap: 14, justifyContent: "center" }, children: [
+            /* @__PURE__ */ jsxs15("div", { className: "sb-sl-eyebrow", style: { color: theme.accent, borderColor: theme.border, background: theme.cardBg, alignSelf: "flex-start" }, children: [
+              /* @__PURE__ */ jsx17("span", { className: "sb-dt-dot", style: { background: theme.accent } }),
+              /* @__PURE__ */ jsx17("span", { children: layout === "title" ? "SOURCEBOOK PRESENTATION" : "SECTION BREAK" })
             ] }),
-            /* @__PURE__ */ jsx16("h2", { style: { margin: 0, fontSize: large ? "clamp(22px, 3vw, 34px)" : "clamp(16px, 3.6cqi, 26px)", fontWeight: 780, lineHeight: 1.16, letterSpacing: "-0.025em", color: theme.fg }, children: slide.title }),
-            /* @__PURE__ */ jsx16("div", { style: { width: 64, height: 3, borderRadius: 99, background: `linear-gradient(90deg, ${theme.accent}, ${theme.secondary})` } }),
-            slide.body ? /* @__PURE__ */ jsx16("p", { style: { margin: 0, fontSize: large ? "clamp(13px, 1.5vw, 15.5px)" : "clamp(12px, 2cqi, 13.5px)", color: theme.muted, lineHeight: 1.5 }, children: slide.body }) : null
+            /* @__PURE__ */ jsx17("h2", { style: { margin: 0, fontSize: large ? "clamp(22px, 3vw, 34px)" : "clamp(16px, 3.6cqi, 26px)", fontWeight: 780, lineHeight: 1.16, letterSpacing: "-0.025em", color: theme.fg }, children: slide.title }),
+            /* @__PURE__ */ jsx17("div", { style: { width: 64, height: 3, borderRadius: 99, background: `linear-gradient(90deg, ${theme.accent}, ${theme.secondary})` } }),
+            slide.body ? /* @__PURE__ */ jsx17("p", { style: { margin: 0, fontSize: large ? "clamp(13px, 1.5vw, 15.5px)" : "clamp(12px, 2cqi, 13.5px)", color: theme.muted, lineHeight: 1.5 }, children: slide.body }) : null
           ] }),
-          /* @__PURE__ */ jsx16("div", { className: "sb-sl-hybrid-art", style: { borderColor: theme.border }, children: /* @__PURE__ */ jsx16("img", { src: imgSrc, alt: slide.title || "Slide artwork", style: { width: "100%", height: "100%", objectFit: "cover", display: "block" } }) })
+          /* @__PURE__ */ jsx17("div", { className: "sb-sl-hybrid-art", style: { borderColor: theme.border }, children: /* @__PURE__ */ jsx17("img", { src: imgSrc, alt: slide.title || "Slide artwork", style: { width: "100%", height: "100%", objectFit: "cover", display: "block" } }) })
         ] });
       }
-      return /* @__PURE__ */ jsxs14("div", { className: "sb-sl-cover", children: [
-        /* @__PURE__ */ jsxs14(
+      return /* @__PURE__ */ jsxs15("div", { className: "sb-sl-cover", children: [
+        /* @__PURE__ */ jsxs15(
           "div",
           {
             className: "sb-sl-eyebrow",
             style: { color: theme.accent, borderColor: theme.border, background: theme.cardBg },
             children: [
-              /* @__PURE__ */ jsx16("span", { className: "sb-dt-dot", style: { background: theme.accent } }),
-              /* @__PURE__ */ jsx16("span", { children: layout === "title" ? "SOURCEBOOK BRIEFING DECK" : "SECTION BREAK" })
+              /* @__PURE__ */ jsx17("span", { className: "sb-dt-dot", style: { background: theme.accent } }),
+              /* @__PURE__ */ jsx17("span", { children: layout === "title" ? "SOURCEBOOK BRIEFING DECK" : "SECTION BREAK" })
             ]
           }
         ),
-        /* @__PURE__ */ jsx16(
+        /* @__PURE__ */ jsx17(
           "h2",
           {
             style: {
@@ -10086,7 +11321,7 @@ ${s.notes}
             children: slide.title
           }
         ),
-        /* @__PURE__ */ jsx16(
+        /* @__PURE__ */ jsx17(
           "div",
           {
             style: {
@@ -10097,16 +11332,16 @@ ${s.notes}
             }
           }
         ),
-        slide.body ? /* @__PURE__ */ jsx16("p", { style: { margin: 0, fontSize: large ? "clamp(13.5px, 1.6vw, 17px)" : "clamp(12px, 2.2cqi, 14.5px)", color: theme.muted, maxWidth: "52ch", lineHeight: 1.55 }, children: slide.body }) : null
+        slide.body ? /* @__PURE__ */ jsx17("p", { style: { margin: 0, fontSize: large ? "clamp(13.5px, 1.6vw, 17px)" : "clamp(12px, 2.2cqi, 14.5px)", color: theme.muted, maxWidth: "52ch", lineHeight: 1.55 }, children: slide.body }) : null
       ] });
     }
     if (layout === "stat" && statVal) {
       const r = 46;
       const circ = 2 * Math.PI * r;
       const dash = circ * (pct ?? 0.78);
-      return /* @__PURE__ */ jsxs14("div", { className: "sb-sl-stat-split", children: [
-        /* @__PURE__ */ jsxs14("div", { className: "sb-sl-stat-hero", style: { background: theme.cardBg, borderColor: theme.border }, children: [
-          /* @__PURE__ */ jsx16(
+      return /* @__PURE__ */ jsxs15("div", { className: "sb-sl-stat-split", children: [
+        /* @__PURE__ */ jsxs15("div", { className: "sb-sl-stat-hero", style: { background: theme.cardBg, borderColor: theme.border }, children: [
+          /* @__PURE__ */ jsx17(
             DitherCanvas,
             {
               variant: "mesh",
@@ -10119,10 +11354,10 @@ ${s.notes}
               style: { position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }
             }
           ),
-          /* @__PURE__ */ jsxs14("div", { style: { position: "relative", display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }, children: [
-            /* @__PURE__ */ jsxs14("svg", { width: large ? 136 : 112, height: large ? 136 : 112, viewBox: "0 0 116 116", "aria-hidden": "true", children: [
-              /* @__PURE__ */ jsx16("circle", { cx: "58", cy: "58", r, fill: "none", stroke: theme.border, strokeWidth: "8" }),
-              /* @__PURE__ */ jsx16(
+          /* @__PURE__ */ jsxs15("div", { style: { position: "relative", display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }, children: [
+            /* @__PURE__ */ jsxs15("svg", { width: large ? 136 : 112, height: large ? 136 : 112, viewBox: "0 0 116 116", "aria-hidden": "true", children: [
+              /* @__PURE__ */ jsx17("circle", { cx: "58", cy: "58", r, fill: "none", stroke: theme.border, strokeWidth: "8" }),
+              /* @__PURE__ */ jsx17(
                 "circle",
                 {
                   cx: "58",
@@ -10136,7 +11371,7 @@ ${s.notes}
                   transform: "rotate(-90 58 58)"
                 }
               ),
-              /* @__PURE__ */ jsx16(
+              /* @__PURE__ */ jsx17(
                 "text",
                 {
                   x: "58",
@@ -10150,22 +11385,22 @@ ${s.notes}
                 }
               )
             ] }),
-            slide.stat.label ? /* @__PURE__ */ jsx16("div", { style: { fontSize: large ? 13 : 11.5, fontWeight: 600, color: theme.muted, textAlign: "center", maxWidth: 200 }, children: slide.stat.label }) : null
+            slide.stat.label ? /* @__PURE__ */ jsx17("div", { style: { fontSize: large ? 13 : 11.5, fontWeight: 600, color: theme.muted, textAlign: "center", maxWidth: 200 }, children: slide.stat.label }) : null
           ] })
         ] }),
-        /* @__PURE__ */ jsxs14("div", { style: { display: "flex", flexDirection: "column", gap: 14, justifyContent: "center", minWidth: 0 }, children: [
-          /* @__PURE__ */ jsx16("h2", { style: { margin: 0, fontSize: large ? 25 : 20, fontWeight: 720, lineHeight: 1.24, letterSpacing: "-0.02em", color: theme.fg }, children: slide.title }),
-          bullets.length > 0 ? /* @__PURE__ */ jsx16("div", { style: { display: "flex", flexDirection: "column", gap: 8 }, children: bullets.map((b, bIdx) => /* @__PURE__ */ jsxs14(
+        /* @__PURE__ */ jsxs15("div", { style: { display: "flex", flexDirection: "column", gap: 14, justifyContent: "center", minWidth: 0 }, children: [
+          /* @__PURE__ */ jsx17("h2", { style: { margin: 0, fontSize: large ? 25 : 20, fontWeight: 720, lineHeight: 1.24, letterSpacing: "-0.02em", color: theme.fg }, children: slide.title }),
+          bullets.length > 0 ? /* @__PURE__ */ jsx17("div", { style: { display: "flex", flexDirection: "column", gap: 8 }, children: bullets.map((b, bIdx) => /* @__PURE__ */ jsxs15(
             "div",
             {
               className: "sb-sl-point",
               style: { background: theme.cardBg, borderColor: theme.border, color: theme.fg },
               children: [
-                /* @__PURE__ */ jsxs14("span", { className: "sb-mono sb-sl-step", style: { color: theme.accent }, children: [
+                /* @__PURE__ */ jsxs15("span", { className: "sb-mono sb-sl-step", style: { color: theme.accent }, children: [
                   "0",
                   bIdx + 1
                 ] }),
-                /* @__PURE__ */ jsx16("span", { style: { fontSize: large ? 14 : 12.5, lineHeight: 1.48, color: theme.muted }, children: b })
+                /* @__PURE__ */ jsx17("span", { style: { fontSize: large ? 14 : 12.5, lineHeight: 1.48, color: theme.muted }, children: b })
               ]
             },
             bIdx
@@ -10174,20 +11409,20 @@ ${s.notes}
       ] });
     }
     if (layout === "comparison" && columns.length >= 2) {
-      return /* @__PURE__ */ jsxs14("div", { style: { display: "flex", flexDirection: "column", gap: 16, marginBlock: "auto" }, children: [
-        /* @__PURE__ */ jsx16("h2", { style: { margin: 0, fontSize: large ? 27 : 21, fontWeight: 730, lineHeight: 1.22, letterSpacing: "-0.02em", color: theme.fg }, children: slide.title }),
-        /* @__PURE__ */ jsx16("div", { className: "sb-sl-comparison", children: columns.slice(0, 2).map((col, cIdx) => {
+      return /* @__PURE__ */ jsxs15("div", { style: { display: "flex", flexDirection: "column", gap: 16, marginBlock: "auto" }, children: [
+        /* @__PURE__ */ jsx17("h2", { style: { margin: 0, fontSize: large ? 27 : 21, fontWeight: 730, lineHeight: 1.22, letterSpacing: "-0.02em", color: theme.fg }, children: slide.title }),
+        /* @__PURE__ */ jsx17("div", { className: "sb-sl-comparison", children: columns.slice(0, 2).map((col, cIdx) => {
           const colAcc = cIdx === 0 ? theme.accent : theme.secondary;
-          return /* @__PURE__ */ jsxs14(
+          return /* @__PURE__ */ jsxs15(
             "div",
             {
               className: "sb-sl-comp-col",
               style: { background: theme.cardBg, borderColor: theme.border, borderTopColor: colAcc },
               children: [
-                /* @__PURE__ */ jsx16("div", { className: "sb-mono", style: { fontSize: 11.5, fontWeight: 750, letterSpacing: "0.06em", textTransform: "uppercase", color: colAcc }, children: col.heading || `Column ${cIdx + 1}` }),
-                /* @__PURE__ */ jsx16("div", { style: { display: "flex", flexDirection: "column", gap: 8 }, children: (col.points || []).slice(0, 5).map((pt, pIdx) => /* @__PURE__ */ jsxs14("div", { style: { display: "flex", gap: 8, alignItems: "flex-start", fontSize: large ? 14 : 12.5, color: theme.fg, lineHeight: 1.45 }, children: [
-                  /* @__PURE__ */ jsx16("span", { className: "sb-dt-dot", style: { background: colAcc, marginTop: 6 } }),
-                  /* @__PURE__ */ jsx16("span", { children: pt })
+                /* @__PURE__ */ jsx17("div", { className: "sb-mono", style: { fontSize: 11.5, fontWeight: 750, letterSpacing: "0.06em", textTransform: "uppercase", color: colAcc }, children: col.heading || `Column ${cIdx + 1}` }),
+                /* @__PURE__ */ jsx17("div", { style: { display: "flex", flexDirection: "column", gap: 8 }, children: (col.points || []).slice(0, 5).map((pt, pIdx) => /* @__PURE__ */ jsxs15("div", { style: { display: "flex", gap: 8, alignItems: "flex-start", fontSize: large ? 14 : 12.5, color: theme.fg, lineHeight: 1.45 }, children: [
+                  /* @__PURE__ */ jsx17("span", { className: "sb-dt-dot", style: { background: colAcc, marginTop: 6 } }),
+                  /* @__PURE__ */ jsx17("span", { children: pt })
                 ] }, pIdx)) })
               ]
             },
@@ -10197,28 +11432,28 @@ ${s.notes}
       ] });
     }
     if (layout === "timeline" && steps.length > 0) {
-      return /* @__PURE__ */ jsxs14("div", { style: { display: "flex", flexDirection: "column", gap: 18, marginBlock: "auto" }, children: [
-        /* @__PURE__ */ jsx16("h2", { style: { margin: 0, fontSize: large ? 27 : 21, fontWeight: 730, lineHeight: 1.22, letterSpacing: "-0.02em", color: theme.fg }, children: slide.title }),
-        /* @__PURE__ */ jsx16("div", { className: "sb-sl-timeline", style: { gridTemplateColumns: `repeat(${Math.min(4, steps.length)}, minmax(0, 1fr))` }, children: steps.slice(0, 4).map((st, sIdx) => {
+      return /* @__PURE__ */ jsxs15("div", { style: { display: "flex", flexDirection: "column", gap: 18, marginBlock: "auto" }, children: [
+        /* @__PURE__ */ jsx17("h2", { style: { margin: 0, fontSize: large ? 27 : 21, fontWeight: 730, lineHeight: 1.22, letterSpacing: "-0.02em", color: theme.fg }, children: slide.title }),
+        /* @__PURE__ */ jsx17("div", { className: "sb-sl-timeline", style: { gridTemplateColumns: `repeat(${Math.min(4, steps.length)}, minmax(0, 1fr))` }, children: steps.slice(0, 4).map((st, sIdx) => {
           const sAcc = sIdx % 2 === 0 ? theme.accent : theme.secondary;
-          return /* @__PURE__ */ jsxs14("div", { className: "sb-sl-step-card", style: { background: theme.cardBg, borderColor: theme.border }, children: [
-            /* @__PURE__ */ jsxs14("div", { style: { display: "flex", alignItems: "center", gap: 8 }, children: [
-              /* @__PURE__ */ jsxs14("span", { className: "sb-mono sb-sl-step-pill", style: { background: sAcc, color: "#fff" }, children: [
+          return /* @__PURE__ */ jsxs15("div", { className: "sb-sl-step-card", style: { background: theme.cardBg, borderColor: theme.border }, children: [
+            /* @__PURE__ */ jsxs15("div", { style: { display: "flex", alignItems: "center", gap: 8 }, children: [
+              /* @__PURE__ */ jsxs15("span", { className: "sb-mono sb-sl-step-pill", style: { background: sAcc, color: "#fff" }, children: [
                 "0",
                 sIdx + 1
               ] }),
-              /* @__PURE__ */ jsx16("div", { style: { flex: 1, height: 1.5, background: theme.border } })
+              /* @__PURE__ */ jsx17("div", { style: { flex: 1, height: 1.5, background: theme.border } })
             ] }),
-            /* @__PURE__ */ jsx16("strong", { style: { fontSize: large ? 14.5 : 13, color: theme.fg, lineHeight: 1.3 }, children: st.label || st.title || `Phase ${sIdx + 1}` }),
-            /* @__PURE__ */ jsx16("span", { style: { fontSize: large ? 13 : 11.5, color: theme.muted, lineHeight: 1.45 }, children: st.detail || st.summary || "" })
+            /* @__PURE__ */ jsx17("strong", { style: { fontSize: large ? 14.5 : 13, color: theme.fg, lineHeight: 1.3 }, children: st.label || st.title || `Phase ${sIdx + 1}` }),
+            /* @__PURE__ */ jsx17("span", { style: { fontSize: large ? 13 : 11.5, color: theme.muted, lineHeight: 1.45 }, children: st.detail || st.summary || "" })
           ] }, sIdx);
         }) })
       ] });
     }
     if (layout === "quote") {
-      return /* @__PURE__ */ jsxs14("div", { className: "sb-sl-quote-wrap", children: [
-        /* @__PURE__ */ jsx16("div", { style: { fontSize: 11, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: theme.accent }, children: slide.title }),
-        /* @__PURE__ */ jsxs14(
+      return /* @__PURE__ */ jsxs15("div", { className: "sb-sl-quote-wrap", children: [
+        /* @__PURE__ */ jsx17("div", { style: { fontSize: 11, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: theme.accent }, children: slide.title }),
+        /* @__PURE__ */ jsxs15(
           "blockquote",
           {
             style: {
@@ -10241,38 +11476,38 @@ ${s.notes}
       ] });
     }
     if (imgSrc) {
-      return /* @__PURE__ */ jsxs14("div", { className: "sb-sl-hybrid-split", children: [
-        /* @__PURE__ */ jsxs14("div", { style: { display: "flex", flexDirection: "column", gap: 12, justifyContent: "center", minWidth: 0 }, children: [
-          /* @__PURE__ */ jsx16("h2", { style: { margin: 0, fontSize: large ? 25 : 19.5, fontWeight: 730, lineHeight: 1.22, letterSpacing: "-0.02em", color: theme.fg }, children: slide.title }),
-          slide.body ? /* @__PURE__ */ jsx16("p", { style: { margin: 0, fontSize: large ? 14 : 12.5, color: theme.muted, lineHeight: 1.5 }, children: slide.body }) : null,
-          bullets.length > 0 ? /* @__PURE__ */ jsx16("div", { style: { display: "flex", flexDirection: "column", gap: 7 }, children: bullets.slice(0, 4).map((b, bIdx) => /* @__PURE__ */ jsxs14("div", { className: "sb-sl-point", style: { background: theme.cardBg, borderColor: theme.border }, children: [
-            /* @__PURE__ */ jsxs14("span", { className: "sb-mono sb-sl-step", style: { color: bIdx % 2 === 0 ? theme.accent : theme.secondary }, children: [
+      return /* @__PURE__ */ jsxs15("div", { className: "sb-sl-hybrid-split", children: [
+        /* @__PURE__ */ jsxs15("div", { style: { display: "flex", flexDirection: "column", gap: 12, justifyContent: "center", minWidth: 0 }, children: [
+          /* @__PURE__ */ jsx17("h2", { style: { margin: 0, fontSize: large ? 25 : 19.5, fontWeight: 730, lineHeight: 1.22, letterSpacing: "-0.02em", color: theme.fg }, children: slide.title }),
+          slide.body ? /* @__PURE__ */ jsx17("p", { style: { margin: 0, fontSize: large ? 14 : 12.5, color: theme.muted, lineHeight: 1.5 }, children: slide.body }) : null,
+          bullets.length > 0 ? /* @__PURE__ */ jsx17("div", { style: { display: "flex", flexDirection: "column", gap: 7 }, children: bullets.slice(0, 4).map((b, bIdx) => /* @__PURE__ */ jsxs15("div", { className: "sb-sl-point", style: { background: theme.cardBg, borderColor: theme.border }, children: [
+            /* @__PURE__ */ jsxs15("span", { className: "sb-mono sb-sl-step", style: { color: bIdx % 2 === 0 ? theme.accent : theme.secondary }, children: [
               "0",
               bIdx + 1
             ] }),
-            /* @__PURE__ */ jsx16("span", { style: { fontSize: large ? 13.5 : 12, color: theme.fg, lineHeight: 1.45 }, children: b })
+            /* @__PURE__ */ jsx17("span", { style: { fontSize: large ? 13.5 : 12, color: theme.fg, lineHeight: 1.45 }, children: b })
           ] }, bIdx)) }) : null
         ] }),
-        /* @__PURE__ */ jsx16("div", { className: "sb-sl-hybrid-art", style: { borderColor: theme.border }, children: /* @__PURE__ */ jsx16("img", { src: imgSrc, alt: slide.title || "Slide illustration", style: { width: "100%", height: "100%", objectFit: "cover", display: "block" } }) })
+        /* @__PURE__ */ jsx17("div", { className: "sb-sl-hybrid-art", style: { borderColor: theme.border }, children: /* @__PURE__ */ jsx17("img", { src: imgSrc, alt: slide.title || "Slide illustration", style: { width: "100%", height: "100%", objectFit: "cover", display: "block" } }) })
       ] });
     }
     if (layout === "closing") {
-      return /* @__PURE__ */ jsxs14("div", { style: { display: "flex", flexDirection: "column", gap: 18, marginBlock: "auto" }, children: [
-        /* @__PURE__ */ jsxs14("div", { style: { display: "flex", flexDirection: "column", gap: 6 }, children: [
-          /* @__PURE__ */ jsx16("span", { className: "sb-mono", style: { fontSize: 10.5, fontWeight: 700, letterSpacing: "0.1em", color: theme.secondary }, children: "KEY TAKEAWAYS" }),
-          /* @__PURE__ */ jsx16("h2", { style: { margin: 0, fontSize: large ? 30 : 23, fontWeight: 750, lineHeight: 1.2, letterSpacing: "-0.02em", color: theme.fg }, children: slide.title })
+      return /* @__PURE__ */ jsxs15("div", { style: { display: "flex", flexDirection: "column", gap: 18, marginBlock: "auto" }, children: [
+        /* @__PURE__ */ jsxs15("div", { style: { display: "flex", flexDirection: "column", gap: 6 }, children: [
+          /* @__PURE__ */ jsx17("span", { className: "sb-mono", style: { fontSize: 10.5, fontWeight: 700, letterSpacing: "0.1em", color: theme.secondary }, children: "KEY TAKEAWAYS" }),
+          /* @__PURE__ */ jsx17("h2", { style: { margin: 0, fontSize: large ? 30 : 23, fontWeight: 750, lineHeight: 1.2, letterSpacing: "-0.02em", color: theme.fg }, children: slide.title })
         ] }),
-        bullets.length > 0 ? /* @__PURE__ */ jsx16("div", { className: "sb-sl-cards-grid", style: { gridTemplateColumns: bullets.length >= 3 ? "repeat(2, minmax(0, 1fr))" : "1fr" }, children: bullets.map((b, bIdx) => /* @__PURE__ */ jsxs14(
+        bullets.length > 0 ? /* @__PURE__ */ jsx17("div", { className: "sb-sl-cards-grid", style: { gridTemplateColumns: bullets.length >= 3 ? "repeat(2, minmax(0, 1fr))" : "1fr" }, children: bullets.map((b, bIdx) => /* @__PURE__ */ jsxs15(
           "div",
           {
             className: "sb-sl-card",
             style: { background: theme.cardBg, borderColor: theme.border, borderTopColor: bIdx % 2 === 0 ? theme.accent : theme.secondary },
             children: [
-              /* @__PURE__ */ jsxs14("span", { className: "sb-mono", style: { fontSize: 10, fontWeight: 700, color: bIdx % 2 === 0 ? theme.accent : theme.secondary }, children: [
+              /* @__PURE__ */ jsxs15("span", { className: "sb-mono", style: { fontSize: 10, fontWeight: 700, color: bIdx % 2 === 0 ? theme.accent : theme.secondary }, children: [
                 "SOURCE 0",
                 bIdx + 1
               ] }),
-              /* @__PURE__ */ jsx16("span", { style: { fontSize: large ? 14 : 12.5, color: theme.fg, lineHeight: 1.45 }, children: b })
+              /* @__PURE__ */ jsx17("span", { style: { fontSize: large ? 14 : 12.5, color: theme.fg, lineHeight: 1.45 }, children: b })
             ]
           },
           bIdx
@@ -10280,8 +11515,8 @@ ${s.notes}
       ] });
     }
     const useTwoCol = layout === "two-col" || layout === "bento" || bullets.length >= 3;
-    return /* @__PURE__ */ jsxs14("div", { style: { display: "flex", flexDirection: "column", gap: 16, marginBlock: "auto" }, children: [
-      /* @__PURE__ */ jsx16(
+    return /* @__PURE__ */ jsxs15("div", { style: { display: "flex", flexDirection: "column", gap: 16, marginBlock: "auto" }, children: [
+      /* @__PURE__ */ jsx17(
         "h2",
         {
           style: {
@@ -10295,13 +11530,13 @@ ${s.notes}
           children: slide.title
         }
       ),
-      slide.body ? /* @__PURE__ */ jsx16("p", { style: { margin: 0, fontSize: large ? 15 : 13, color: theme.muted, lineHeight: 1.55 }, children: slide.body }) : null,
-      bullets.length > 0 ? /* @__PURE__ */ jsx16(
+      slide.body ? /* @__PURE__ */ jsx17("p", { style: { margin: 0, fontSize: large ? 15 : 13, color: theme.muted, lineHeight: 1.55 }, children: slide.body }) : null,
+      bullets.length > 0 ? /* @__PURE__ */ jsx17(
         "div",
         {
           className: "sb-sl-cards-grid",
           style: { gridTemplateColumns: useTwoCol ? "repeat(2, minmax(0, 1fr))" : "1fr" },
-          children: bullets.map((b, bIdx) => /* @__PURE__ */ jsxs14(
+          children: bullets.map((b, bIdx) => /* @__PURE__ */ jsxs15(
             "div",
             {
               className: "sb-sl-card",
@@ -10311,11 +11546,11 @@ ${s.notes}
                 borderLeft: `2.5px solid ${bIdx % 2 === 0 ? theme.accent : theme.secondary}`
               },
               children: [
-                /* @__PURE__ */ jsxs14("span", { className: "sb-mono", style: { fontSize: 10, fontWeight: 700, color: bIdx % 2 === 0 ? theme.accent : theme.secondary }, children: [
+                /* @__PURE__ */ jsxs15("span", { className: "sb-mono", style: { fontSize: 10, fontWeight: 700, color: bIdx % 2 === 0 ? theme.accent : theme.secondary }, children: [
                   "0",
                   bIdx + 1
                 ] }),
-                /* @__PURE__ */ jsx16("span", { style: { fontSize: large ? 14.5 : 12.5, lineHeight: 1.48, color: theme.fg }, children: b })
+                /* @__PURE__ */ jsx17("span", { style: { fontSize: large ? 14.5 : 12.5, lineHeight: 1.48, color: theme.fg }, children: b })
               ]
             },
             bIdx
@@ -10329,7 +11564,7 @@ ${s.notes}
     const imgSrc = resolveSlideImage(slide);
     const isFullArt = Boolean(imgSrc && (slide.image_mode === "full_slide" || layout === "image-full"));
     const isHero = layout === "title" || layout === "closing" || layout === "section";
-    return /* @__PURE__ */ jsxs14(
+    return /* @__PURE__ */ jsxs15(
       "section",
       {
         className: `sb-slide-stage sb-slide-stage-rich${isFullArt ? " sb-slide-stage-art" : ""}`,
@@ -10340,15 +11575,15 @@ ${s.notes}
           ...isFullArt ? { padding: 0, gap: 0 } : large ? { maxWidth: 1040, width: "100%", padding: "clamp(16px, 3.2vw, 40px)" } : {}
         },
         children: [
-          !isFullArt ? /* @__PURE__ */ jsxs14(Fragment10, { children: [
-            /* @__PURE__ */ jsx16(
+          !isFullArt ? /* @__PURE__ */ jsxs15(Fragment11, { children: [
+            /* @__PURE__ */ jsx17(
               "div",
               {
                 className: "sb-sl-top-ribbon",
                 style: { background: `linear-gradient(90deg, ${theme.accent}, ${theme.secondary})` }
               }
             ),
-            isHero ? /* @__PURE__ */ jsx16(
+            isHero ? /* @__PURE__ */ jsx17(
               DitherCanvas,
               {
                 variant: "aurora",
@@ -10361,8 +11596,8 @@ ${s.notes}
                 style: { position: "absolute", inset: "0 0 auto 0", width: "100%", height: 110, pointerEvents: "none" }
               }
             ) : null,
-            /* @__PURE__ */ jsxs14("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", position: "relative" }, children: [
-              /* @__PURE__ */ jsx16(
+            /* @__PURE__ */ jsxs15("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", position: "relative" }, children: [
+              /* @__PURE__ */ jsx17(
                 "span",
                 {
                   className: "sb-kind-tag",
@@ -10370,26 +11605,26 @@ ${s.notes}
                   children: layout
                 }
               ),
-              /* @__PURE__ */ jsxs14("span", { className: "sb-mono", style: { fontSize: 11, color: theme.dim }, children: [
+              /* @__PURE__ */ jsxs15("span", { className: "sb-mono", style: { fontSize: 11, color: theme.dim }, children: [
                 String(slideIdx + 1).padStart(2, "0"),
                 " / ",
                 String(slides.length).padStart(2, "0")
               ] })
             ] })
           ] }) : null,
-          /* @__PURE__ */ jsx16("div", { style: { position: "relative", flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", minHeight: 0 }, children: renderSlideBody(slide, large) }),
-          !isFullArt ? /* @__PURE__ */ jsxs14("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", position: "relative", paddingTop: 10, borderTop: `1px solid ${theme.border}` }, children: [
-            /* @__PURE__ */ jsx16("div", { style: { display: "flex", gap: 5, alignItems: "center" }, children: (slide.cites || []).map((cid, cIdx) => /* @__PURE__ */ jsx16("button", { type: "button", className: "sb-cite", onClick: () => onOpenChunk?.(cid), title: `Inspect ${cid}`, children: cIdx + 1 }, cid)) }),
-            /* @__PURE__ */ jsx16("span", { style: { fontSize: 11, color: theme.dim }, children: artifact?.spec?.title || "SourceBook Deck" })
-          ] }) : /* @__PURE__ */ jsxs14("div", { className: "sb-sl-full-art-bar", children: [
-            /* @__PURE__ */ jsx16("div", { style: { display: "flex", gap: 5, alignItems: "center" }, children: (slide.cites || []).map((cid, cIdx) => /* @__PURE__ */ jsx16("button", { type: "button", className: "sb-cite", onClick: () => onOpenChunk?.(cid), title: `Inspect ${cid}`, children: cIdx + 1 }, cid)) }),
-            /* @__PURE__ */ jsx16("button", { type: "button", className: "sb-btn", style: { padding: "3px 8px", fontSize: 11 }, onClick: () => setShowArtOverlay((v) => !v), children: showArtOverlay ? "Hide text overlay" : "Source text" })
+          /* @__PURE__ */ jsx17("div", { style: { position: "relative", flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", minHeight: 0 }, children: renderSlideBody(slide, large) }),
+          !isFullArt ? /* @__PURE__ */ jsxs15("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", position: "relative", paddingTop: 10, borderTop: `1px solid ${theme.border}` }, children: [
+            /* @__PURE__ */ jsx17("div", { style: { display: "flex", gap: 5, alignItems: "center" }, children: (slide.cites || []).map((cid, cIdx) => /* @__PURE__ */ jsx17("button", { type: "button", className: "sb-cite", onClick: () => onOpenChunk?.(cid), title: `Inspect ${cid}`, children: cIdx + 1 }, cid)) }),
+            /* @__PURE__ */ jsx17("span", { style: { fontSize: 11, color: theme.dim }, children: artifact?.spec?.title || "SourceBook Deck" })
+          ] }) : /* @__PURE__ */ jsxs15("div", { className: "sb-sl-full-art-bar", children: [
+            /* @__PURE__ */ jsx17("div", { style: { display: "flex", gap: 5, alignItems: "center" }, children: (slide.cites || []).map((cid, cIdx) => /* @__PURE__ */ jsx17("button", { type: "button", className: "sb-cite", onClick: () => onOpenChunk?.(cid), title: `Inspect ${cid}`, children: cIdx + 1 }, cid)) }),
+            /* @__PURE__ */ jsx17("button", { type: "button", className: "sb-btn", style: { padding: "3px 8px", fontSize: 11 }, onClick: () => setShowArtOverlay((v) => !v), children: showArtOverlay ? "Hide text overlay" : "Source text" })
           ] })
         ]
       }
     );
   }
-  return /* @__PURE__ */ jsxs14(
+  return /* @__PURE__ */ jsxs15(
     "div",
     {
       style: { display: "flex", flexDirection: "column", gap: 11 },
@@ -10400,22 +11635,22 @@ ${s.notes}
         if (e.key === "Escape" && presenting) setPresenting(false);
       },
       children: [
-        /* @__PURE__ */ jsxs14("div", { className: "sb-inf-toolbar", children: [
-          /* @__PURE__ */ jsxs14("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
-            /* @__PURE__ */ jsxs14("div", { style: { display: "flex", alignItems: "center", gap: 4 }, children: [
-              /* @__PURE__ */ jsx16("button", { type: "button", className: "sb-btn sb-btn-icon", disabled: idx === 0, onClick: () => setIdx((i) => Math.max(0, i - 1)), children: /* @__PURE__ */ jsx16(Icon, { name: "ChevronLeft", size: 13 }) }),
-              /* @__PURE__ */ jsxs14("span", { className: "sb-mono", style: { fontSize: 12, color: "var(--ui-text-secondary)", padding: "0 4px" }, children: [
+        /* @__PURE__ */ jsxs15("div", { className: "sb-inf-toolbar", children: [
+          /* @__PURE__ */ jsxs15("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
+            /* @__PURE__ */ jsxs15("div", { style: { display: "flex", alignItems: "center", gap: 4 }, children: [
+              /* @__PURE__ */ jsx17("button", { type: "button", className: "sb-btn sb-btn-icon", disabled: idx === 0, onClick: () => setIdx((i) => Math.max(0, i - 1)), children: /* @__PURE__ */ jsx17(Icon, { name: "ChevronLeft", size: 13 }) }),
+              /* @__PURE__ */ jsxs15("span", { className: "sb-mono", style: { fontSize: 12, color: "var(--ui-text-secondary)", padding: "0 4px" }, children: [
                 idx + 1,
                 " / ",
                 slides.length
               ] }),
-              /* @__PURE__ */ jsx16("button", { type: "button", className: "sb-btn sb-btn-icon", disabled: idx >= slides.length - 1, onClick: () => setIdx((i) => Math.min(slides.length - 1, i + 1)), children: /* @__PURE__ */ jsx16(Icon, { name: "ChevronRight", size: 13 }) })
+              /* @__PURE__ */ jsx17("button", { type: "button", className: "sb-btn sb-btn-icon", disabled: idx >= slides.length - 1, onClick: () => setIdx((i) => Math.min(slides.length - 1, i + 1)), children: /* @__PURE__ */ jsx17(Icon, { name: "ChevronRight", size: 13 }) })
             ] }),
-            /* @__PURE__ */ jsxs14("div", { className: "sb-seg", role: "group", "aria-label": "Deck view", children: [
-              /* @__PURE__ */ jsx16("button", { type: "button", className: "sb-seg-btn", "data-active": viewMode === "stage", onClick: () => setViewMode("stage"), children: "Stage" }),
-              /* @__PURE__ */ jsx16("button", { type: "button", className: "sb-seg-btn", "data-active": viewMode === "grid", onClick: () => setViewMode("grid"), children: "Overview" })
+            /* @__PURE__ */ jsxs15("div", { className: "sb-seg", role: "group", "aria-label": "Deck view", children: [
+              /* @__PURE__ */ jsx17("button", { type: "button", className: "sb-seg-btn", "data-active": viewMode === "stage", onClick: () => setViewMode("stage"), children: "Stage" }),
+              /* @__PURE__ */ jsx17("button", { type: "button", className: "sb-seg-btn", "data-active": viewMode === "grid", onClick: () => setViewMode("grid"), children: "Overview" })
             ] }),
-            /* @__PURE__ */ jsx16(
+            /* @__PURE__ */ jsx17(
               "select",
               {
                 className: "sb-select",
@@ -10423,19 +11658,19 @@ ${s.notes}
                 onChange: (e) => setThemeKey(e.target.value),
                 "aria-label": "Presentation theme",
                 title: "Switch slide deck visual theme",
-                children: Object.entries(SLIDE_THEMES).map(([k, t]) => /* @__PURE__ */ jsxs14("option", { value: k, children: [
+                children: Object.entries(SLIDE_THEMES).map(([k, t]) => /* @__PURE__ */ jsxs15("option", { value: k, children: [
                   "Theme: ",
                   t.label
                 ] }, k))
               }
             )
           ] }),
-          /* @__PURE__ */ jsxs14("div", { style: { display: "flex", gap: 5, flexWrap: "wrap", position: "relative" }, children: [
-            /* @__PURE__ */ jsxs14("button", { type: "button", className: "sb-btn sb-btn-primary", onClick: () => setPresenting(true), title: "Start full-window slideshow", children: [
-              /* @__PURE__ */ jsx16(Icon, { name: "Play", size: 12 }),
+          /* @__PURE__ */ jsxs15("div", { style: { display: "flex", gap: 5, flexWrap: "wrap", position: "relative" }, children: [
+            /* @__PURE__ */ jsxs15("button", { type: "button", className: "sb-btn sb-btn-primary", onClick: () => setPresenting(true), title: "Start full-window slideshow", children: [
+              /* @__PURE__ */ jsx17(Icon, { name: "Play", size: 12 }),
               " Slideshow"
             ] }),
-            /* @__PURE__ */ jsxs14(
+            /* @__PURE__ */ jsxs15(
               "button",
               {
                 type: "button",
@@ -10444,12 +11679,12 @@ ${s.notes}
                 onClick: () => downloadBinaryDeck("pptx"),
                 title: "Download native PowerPoint (.pptx)",
                 children: [
-                  exportingFmt === "pptx" ? /* @__PURE__ */ jsx16(HermesSpinner, { size: 12 }) : /* @__PURE__ */ jsx16(Icon, { name: "Download", size: 12 }),
+                  exportingFmt === "pptx" ? /* @__PURE__ */ jsx17(HermesSpinner, { size: 12 }) : /* @__PURE__ */ jsx17(Icon, { name: "Download", size: 12 }),
                   " PPTX"
                 ]
               }
             ),
-            /* @__PURE__ */ jsxs14(
+            /* @__PURE__ */ jsxs15(
               "button",
               {
                 type: "button",
@@ -10458,12 +11693,12 @@ ${s.notes}
                 onClick: () => downloadBinaryDeck("pdf"),
                 title: "Download 16:9 PDF Document (.pdf)",
                 children: [
-                  exportingFmt === "pdf" ? /* @__PURE__ */ jsx16(HermesSpinner, { size: 12 }) : /* @__PURE__ */ jsx16(Icon, { name: "FileText", size: 12 }),
+                  exportingFmt === "pdf" ? /* @__PURE__ */ jsx17(HermesSpinner, { size: 12 }) : /* @__PURE__ */ jsx17(Icon, { name: "FileText", size: 12 }),
                   " PDF"
                 ]
               }
             ),
-            /* @__PURE__ */ jsxs14(
+            /* @__PURE__ */ jsxs15(
               "button",
               {
                 type: "button",
@@ -10472,13 +11707,13 @@ ${s.notes}
                 onClick: () => setEditing((v) => !v),
                 title: "Edit this slide's title, layout, bullets, notes, or visual prompt inline",
                 children: [
-                  /* @__PURE__ */ jsx16(Icon, { name: "Edit3", size: 12 }),
+                  /* @__PURE__ */ jsx17(Icon, { name: "Edit3", size: 12 }),
                   " ",
                   editing ? "Close Edit" : "Edit Slide"
                 ]
               }
             ),
-            /* @__PURE__ */ jsxs14(
+            /* @__PURE__ */ jsxs15(
               "button",
               {
                 type: "button",
@@ -10487,16 +11722,16 @@ ${s.notes}
                 onClick: () => regenerateCurrentSlideVisual(),
                 title: capabilities?.image_generate ? `Regenerate artwork for Slide ${idx + 1} via ${[capabilities.image_gen_provider, capabilities.image_gen_model].filter(Boolean).join(" \xB7 ")}` : "Regenerate artwork for this slide using Hermes ImageGen",
                 children: [
-                  regenBusy ? /* @__PURE__ */ jsx16(HermesSpinner, { size: 12 }) : /* @__PURE__ */ jsx16(Icon, { name: "Wand2", size: 12 }),
+                  regenBusy ? /* @__PURE__ */ jsx17(HermesSpinner, { size: 12 }) : /* @__PURE__ */ jsx17(Icon, { name: "Wand2", size: 12 }),
                   " Regen Visual"
                 ]
               }
             ),
-            onRequestRevise ? /* @__PURE__ */ jsxs14("button", { type: "button", className: "sb-btn", onClick: () => onRequestRevise(artifact), title: "Revise this entire slide deck with AI instructions", children: [
-              /* @__PURE__ */ jsx16(Icon, { name: "Sparkles", size: 12 }),
+            onRequestRevise ? /* @__PURE__ */ jsxs15("button", { type: "button", className: "sb-btn", onClick: () => onRequestRevise(artifact), title: "Revise this entire slide deck with AI instructions", children: [
+              /* @__PURE__ */ jsx17(Icon, { name: "Sparkles", size: 12 }),
               " Revise Deck"
             ] }) : null,
-            /* @__PURE__ */ jsx16(
+            /* @__PURE__ */ jsx17(
               "button",
               {
                 type: "button",
@@ -10505,60 +11740,60 @@ ${s.notes}
                 onClick: () => setMoreOpen((v) => !v),
                 title: "More slide deck actions",
                 "aria-label": "More slide deck actions",
-                children: /* @__PURE__ */ jsx16(Icon, { name: "MoreVertical", size: 13 })
+                children: /* @__PURE__ */ jsx17(Icon, { name: "MoreVertical", size: 13 })
               }
             ),
-            moreOpen ? /* @__PURE__ */ jsxs14("div", { className: "sb-art-menu", style: { top: "calc(100% + 6px)", right: 0 }, children: [
-              /* @__PURE__ */ jsxs14("button", { type: "button", className: "sb-art-menu-item", onClick: () => {
+            moreOpen ? /* @__PURE__ */ jsxs15("div", { className: "sb-art-menu", style: { top: "calc(100% + 6px)", right: 0 }, children: [
+              /* @__PURE__ */ jsxs15("button", { type: "button", className: "sb-art-menu-item", onClick: () => {
                 setMoreOpen(false);
                 setShowNotes((v) => !v);
               }, children: [
-                /* @__PURE__ */ jsx16(Icon, { name: "FileText", size: 13 }),
+                /* @__PURE__ */ jsx17(Icon, { name: "FileText", size: 13 }),
                 " ",
                 showNotes ? "Hide speaker notes" : "Show speaker notes"
               ] }),
-              /* @__PURE__ */ jsxs14("button", { type: "button", className: "sb-art-menu-item", onClick: () => downloadBinaryDeck("pdf"), children: [
-                /* @__PURE__ */ jsx16(Icon, { name: "Download", size: 13 }),
+              /* @__PURE__ */ jsxs15("button", { type: "button", className: "sb-art-menu-item", onClick: () => downloadBinaryDeck("pdf"), children: [
+                /* @__PURE__ */ jsx17(Icon, { name: "Download", size: 13 }),
                 " Download PDF Document (.pdf)"
               ] }),
-              /* @__PURE__ */ jsxs14("button", { type: "button", className: "sb-art-menu-item", onClick: () => downloadBinaryDeck("pptx"), children: [
-                /* @__PURE__ */ jsx16(Icon, { name: "Presentation", size: 13 }),
+              /* @__PURE__ */ jsxs15("button", { type: "button", className: "sb-art-menu-item", onClick: () => downloadBinaryDeck("pptx"), children: [
+                /* @__PURE__ */ jsx17(Icon, { name: "Presentation", size: 13 }),
                 " Download PowerPoint (.pptx)"
               ] }),
-              /* @__PURE__ */ jsxs14("button", { type: "button", className: "sb-art-menu-item", onClick: () => {
+              /* @__PURE__ */ jsxs15("button", { type: "button", className: "sb-art-menu-item", onClick: () => {
                 setMoreOpen(false);
                 setPresenting(true);
               }, children: [
-                /* @__PURE__ */ jsx16(Icon, { name: "Play", size: 13 }),
+                /* @__PURE__ */ jsx17(Icon, { name: "Play", size: 13 }),
                 " Start slideshow"
               ] }),
-              onRequestRevise ? /* @__PURE__ */ jsxs14("button", { type: "button", className: "sb-art-menu-item", onClick: () => {
+              onRequestRevise ? /* @__PURE__ */ jsxs15("button", { type: "button", className: "sb-art-menu-item", onClick: () => {
                 setMoreOpen(false);
                 onRequestRevise(artifact);
               }, children: [
-                /* @__PURE__ */ jsx16(Icon, { name: "Sparkles", size: 13 }),
+                /* @__PURE__ */ jsx17(Icon, { name: "Sparkles", size: 13 }),
                 " Revise"
               ] }) : null,
-              onRequestRename ? /* @__PURE__ */ jsxs14("button", { type: "button", className: "sb-art-menu-item", onClick: () => {
+              onRequestRename ? /* @__PURE__ */ jsxs15("button", { type: "button", className: "sb-art-menu-item", onClick: () => {
                 setMoreOpen(false);
                 onRequestRename(artifact);
               }, children: [
-                /* @__PURE__ */ jsx16(Icon, { name: "Edit3", size: 13 }),
+                /* @__PURE__ */ jsx17(Icon, { name: "Edit3", size: 13 }),
                 " Rename"
               ] }) : null,
-              onRequestInspect ? /* @__PURE__ */ jsxs14("button", { type: "button", className: "sb-art-menu-item", onClick: () => {
+              onRequestInspect ? /* @__PURE__ */ jsxs15("button", { type: "button", className: "sb-art-menu-item", onClick: () => {
                 setMoreOpen(false);
                 onRequestInspect(artifact);
               }, children: [
-                /* @__PURE__ */ jsx16(Icon, { name: "Info", size: 13 }),
+                /* @__PURE__ */ jsx17(Icon, { name: "Info", size: 13 }),
                 " View prompt and sources"
               ] }) : null,
-              /* @__PURE__ */ jsx16("div", { className: "sb-art-menu-sep" }),
-              /* @__PURE__ */ jsxs14("button", { type: "button", className: "sb-art-menu-item", onClick: downloadHtmlDeck, children: [
-                /* @__PURE__ */ jsx16(Icon, { name: "Code", size: 13 }),
+              /* @__PURE__ */ jsx17("div", { className: "sb-art-menu-sep" }),
+              /* @__PURE__ */ jsxs15("button", { type: "button", className: "sb-art-menu-item", onClick: downloadHtmlDeck, children: [
+                /* @__PURE__ */ jsx17(Icon, { name: "Code", size: 13 }),
                 " Download HTML Deck (.html)"
               ] }),
-              /* @__PURE__ */ jsxs14(
+              /* @__PURE__ */ jsxs15(
                 "button",
                 {
                   type: "button",
@@ -10569,41 +11804,41 @@ ${s.notes}
                     sdk.host?.notify?.({ kind: "success", title: "SourceBook", message: "Copied Marp deck Markdown." });
                   },
                   children: [
-                    /* @__PURE__ */ jsx16(Icon, { name: "Copy", size: 13 }),
+                    /* @__PURE__ */ jsx17(Icon, { name: "Copy", size: 13 }),
                     " Copy Marp Markdown"
                   ]
                 }
               ),
-              onRequestDelete ? /* @__PURE__ */ jsxs14(Fragment10, { children: [
-                /* @__PURE__ */ jsx16("div", { className: "sb-art-menu-sep" }),
-                /* @__PURE__ */ jsxs14("button", { type: "button", className: "sb-art-menu-item sb-art-menu-danger", onClick: () => {
+              onRequestDelete ? /* @__PURE__ */ jsxs15(Fragment11, { children: [
+                /* @__PURE__ */ jsx17("div", { className: "sb-art-menu-sep" }),
+                /* @__PURE__ */ jsxs15("button", { type: "button", className: "sb-art-menu-item sb-art-menu-danger", onClick: () => {
                   setMoreOpen(false);
                   onRequestDelete(artifact.id);
                 }, children: [
-                  /* @__PURE__ */ jsx16(Icon, { name: "Trash2", size: 13 }),
+                  /* @__PURE__ */ jsx17(Icon, { name: "Trash2", size: 13 }),
                   " Delete"
                 ] })
               ] }) : null
             ] }) : null
           ] })
         ] }),
-        regenBusy ? /* @__PURE__ */ jsxs14("div", { className: "sb-sl-regen-banner", children: [
-          /* @__PURE__ */ jsxs14("div", { style: { display: "flex", alignItems: "center", gap: 8 }, children: [
-            /* @__PURE__ */ jsx16(HermesSpinner, { size: 13 }),
-            /* @__PURE__ */ jsx16("span", { children: regenStage || `Regenerating Slide ${idx + 1} visual...` })
+        regenBusy ? /* @__PURE__ */ jsxs15("div", { className: "sb-sl-regen-banner", children: [
+          /* @__PURE__ */ jsxs15("div", { style: { display: "flex", alignItems: "center", gap: 8 }, children: [
+            /* @__PURE__ */ jsx17(HermesSpinner, { size: 13 }),
+            /* @__PURE__ */ jsx17("span", { children: regenStage || `Regenerating Slide ${idx + 1} visual...` })
           ] }),
-          /* @__PURE__ */ jsxs14("span", { className: "sb-mono", style: { fontSize: 10.5, color: "var(--ui-text-tertiary)" }, children: [
+          /* @__PURE__ */ jsxs15("span", { className: "sb-mono", style: { fontSize: 10.5, color: "var(--ui-text-tertiary)" }, children: [
             "Slide ",
             idx + 1,
             " / ",
             slides.length
           ] })
         ] }) : null,
-        artifact?.grounding?.image_notice ? /* @__PURE__ */ jsx16("div", { className: "sb-quote-box", style: { fontSize: 11.5 }, children: artifact.grounding.image_notice }) : null,
-        viewMode === "grid" ? /* @__PURE__ */ jsx16("div", { className: "sb-sl-overview-grid", children: slides.map((s, sIdx) => {
+        artifact?.grounding?.image_notice ? /* @__PURE__ */ jsx17("div", { className: "sb-quote-box", style: { fontSize: 11.5 }, children: artifact.grounding.image_notice }) : null,
+        viewMode === "grid" ? /* @__PURE__ */ jsx17("div", { className: "sb-sl-overview-grid", children: slides.map((s, sIdx) => {
           const lColor = LAYOUT_ACCENTS[s.layout] || "var(--ui-accent)";
           const thumbImg = resolveSlideImage(s);
-          return /* @__PURE__ */ jsxs14(
+          return /* @__PURE__ */ jsxs15(
             "button",
             {
               type: "button",
@@ -10614,7 +11849,7 @@ ${s.notes}
                 setViewMode("stage");
               },
               children: [
-                thumbImg ? /* @__PURE__ */ jsx16(
+                thumbImg ? /* @__PURE__ */ jsx17(
                   "img",
                   {
                     src: thumbImg,
@@ -10622,32 +11857,32 @@ ${s.notes}
                     style: { width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 6, marginBottom: 6 }
                   }
                 ) : null,
-                /* @__PURE__ */ jsxs14("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
-                  /* @__PURE__ */ jsxs14("span", { className: "sb-mono", style: { fontSize: 10.5, fontWeight: 700, color: lColor }, children: [
+                /* @__PURE__ */ jsxs15("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
+                  /* @__PURE__ */ jsxs15("span", { className: "sb-mono", style: { fontSize: 10.5, fontWeight: 700, color: lColor }, children: [
                     String(sIdx + 1).padStart(2, "0"),
                     " \xB7 ",
                     String(s.layout || "slide").toUpperCase()
                   ] }),
-                  s.stat?.value ? /* @__PURE__ */ jsx16("span", { className: "sb-mono", style: { fontSize: 12, fontWeight: 800, color: lColor }, children: s.stat.value }) : null
+                  s.stat?.value ? /* @__PURE__ */ jsx17("span", { className: "sb-mono", style: { fontSize: 12, fontWeight: 800, color: lColor }, children: s.stat.value }) : null
                 ] }),
-                /* @__PURE__ */ jsx16("div", { style: { fontSize: 13, fontWeight: 650, color: "var(--ui-text-primary)", lineHeight: 1.32, textAlign: "left" }, children: s.title })
+                /* @__PURE__ */ jsx17("div", { style: { fontSize: 13, fontWeight: 650, color: "var(--ui-text-primary)", lineHeight: 1.32, textAlign: "left" }, children: s.title })
               ]
             },
             sIdx
           );
-        }) }) : /* @__PURE__ */ jsxs14(Fragment10, { children: [
+        }) }) : /* @__PURE__ */ jsxs15(Fragment11, { children: [
           renderSlideCard(sl, idx, false),
-          editing ? /* @__PURE__ */ jsxs14("div", { className: "sb-sl-editor", children: [
-            /* @__PURE__ */ jsxs14("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
-              /* @__PURE__ */ jsxs14("div", { style: { display: "flex", alignItems: "center", gap: 7 }, children: [
-                /* @__PURE__ */ jsx16(Icon, { name: "Edit3", size: 13, style: { color: "var(--ui-accent)" } }),
-                /* @__PURE__ */ jsxs14("strong", { style: { fontSize: 12.5 }, children: [
+          editing ? /* @__PURE__ */ jsxs15("div", { className: "sb-sl-editor", children: [
+            /* @__PURE__ */ jsxs15("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
+              /* @__PURE__ */ jsxs15("div", { style: { display: "flex", alignItems: "center", gap: 7 }, children: [
+                /* @__PURE__ */ jsx17(Icon, { name: "Edit3", size: 13, style: { color: "var(--ui-accent)" } }),
+                /* @__PURE__ */ jsxs15("strong", { style: { fontSize: 12.5 }, children: [
                   "Inline Slide Editor \xB7 Slide ",
                   idx + 1
                 ] })
               ] }),
-              /* @__PURE__ */ jsxs14("div", { style: { display: "flex", gap: 4, flexWrap: "wrap" }, children: [
-                /* @__PURE__ */ jsxs14(
+              /* @__PURE__ */ jsxs15("div", { style: { display: "flex", gap: 4, flexWrap: "wrap" }, children: [
+                /* @__PURE__ */ jsxs15(
                   "button",
                   {
                     type: "button",
@@ -10656,12 +11891,12 @@ ${s.notes}
                     onClick: () => mutateSlideStructure("move", { delta: -1 }),
                     title: "Move slide left",
                     children: [
-                      /* @__PURE__ */ jsx16(Icon, { name: "ChevronLeft", size: 12 }),
+                      /* @__PURE__ */ jsx17(Icon, { name: "ChevronLeft", size: 12 }),
                       " Move Left"
                     ]
                   }
                 ),
-                /* @__PURE__ */ jsxs14(
+                /* @__PURE__ */ jsxs15(
                   "button",
                   {
                     type: "button",
@@ -10671,11 +11906,11 @@ ${s.notes}
                     title: "Move slide right",
                     children: [
                       "Move Right ",
-                      /* @__PURE__ */ jsx16(Icon, { name: "ChevronRight", size: 12 })
+                      /* @__PURE__ */ jsx17(Icon, { name: "ChevronRight", size: 12 })
                     ]
                   }
                 ),
-                /* @__PURE__ */ jsxs14(
+                /* @__PURE__ */ jsxs15(
                   "button",
                   {
                     type: "button",
@@ -10684,12 +11919,12 @@ ${s.notes}
                     onClick: () => mutateSlideStructure("add"),
                     title: "Insert new slide after this one",
                     children: [
-                      /* @__PURE__ */ jsx16(Icon, { name: "Plus", size: 12 }),
+                      /* @__PURE__ */ jsx17(Icon, { name: "Plus", size: 12 }),
                       " Add Slide"
                     ]
                   }
                 ),
-                /* @__PURE__ */ jsx16(
+                /* @__PURE__ */ jsx17(
                   "button",
                   {
                     type: "button",
@@ -10697,47 +11932,47 @@ ${s.notes}
                     disabled: savingSlide || slides.length <= 1,
                     onClick: () => mutateSlideStructure("delete"),
                     title: "Delete this slide",
-                    children: /* @__PURE__ */ jsx16(Icon, { name: "Trash2", size: 12 })
+                    children: /* @__PURE__ */ jsx17(Icon, { name: "Trash2", size: 12 })
                   }
                 )
               ] })
             ] }),
-            /* @__PURE__ */ jsxs14("div", { className: "sb-sl-editor-grid", children: [
-              /* @__PURE__ */ jsxs14("label", { className: "sb-field", children: [
-                /* @__PURE__ */ jsx16("span", { className: "sb-label", children: "Action title" }),
-                /* @__PURE__ */ jsx16("input", { className: "sb-input", value: editTitle, onChange: (e) => setEditTitle(e.target.value) })
+            /* @__PURE__ */ jsxs15("div", { className: "sb-sl-editor-grid", children: [
+              /* @__PURE__ */ jsxs15("label", { className: "sb-field", children: [
+                /* @__PURE__ */ jsx17("span", { className: "sb-label", children: "Action title" }),
+                /* @__PURE__ */ jsx17("input", { className: "sb-input", value: editTitle, onChange: (e) => setEditTitle(e.target.value) })
               ] }),
-              /* @__PURE__ */ jsxs14("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }, children: [
-                /* @__PURE__ */ jsxs14("label", { className: "sb-field", children: [
-                  /* @__PURE__ */ jsx16("span", { className: "sb-label", children: "Layout" }),
-                  /* @__PURE__ */ jsx16("select", { className: "sb-select", value: editLayout, onChange: (e) => setEditLayout(e.target.value), children: EDITABLE_LAYOUTS.map((l) => /* @__PURE__ */ jsx16("option", { value: l, children: l }, l)) })
+              /* @__PURE__ */ jsxs15("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }, children: [
+                /* @__PURE__ */ jsxs15("label", { className: "sb-field", children: [
+                  /* @__PURE__ */ jsx17("span", { className: "sb-label", children: "Layout" }),
+                  /* @__PURE__ */ jsx17("select", { className: "sb-select", value: editLayout, onChange: (e) => setEditLayout(e.target.value), children: EDITABLE_LAYOUTS.map((l) => /* @__PURE__ */ jsx17("option", { value: l, children: l }, l)) })
                 ] }),
-                /* @__PURE__ */ jsxs14("label", { className: "sb-field", children: [
-                  /* @__PURE__ */ jsx16("span", { className: "sb-label", children: "Visual mode" }),
-                  /* @__PURE__ */ jsxs14("select", { className: "sb-select", value: editImgMode, onChange: (e) => setEditImgMode(e.target.value), children: [
-                    /* @__PURE__ */ jsx16("option", { value: "full_slide", children: "Full-Slide Art" }),
-                    /* @__PURE__ */ jsx16("option", { value: "hybrid", children: "Hybrid (Text + Art)" }),
-                    /* @__PURE__ */ jsx16("option", { value: "none", children: "Native Vector Only" })
+                /* @__PURE__ */ jsxs15("label", { className: "sb-field", children: [
+                  /* @__PURE__ */ jsx17("span", { className: "sb-label", children: "Visual mode" }),
+                  /* @__PURE__ */ jsxs15("select", { className: "sb-select", value: editImgMode, onChange: (e) => setEditImgMode(e.target.value), children: [
+                    /* @__PURE__ */ jsx17("option", { value: "full_slide", children: "Full-Slide Art" }),
+                    /* @__PURE__ */ jsx17("option", { value: "hybrid", children: "Hybrid (Text + Art)" }),
+                    /* @__PURE__ */ jsx17("option", { value: "none", children: "Native Vector Only" })
                   ] })
                 ] })
               ] })
             ] }),
-            /* @__PURE__ */ jsxs14("div", { className: "sb-sl-editor-grid", children: [
-              /* @__PURE__ */ jsxs14("label", { className: "sb-field", children: [
-                /* @__PURE__ */ jsx16("span", { className: "sb-label", children: "Bullets (one per line)" }),
-                /* @__PURE__ */ jsx16("textarea", { className: "sb-textarea", rows: 3, value: editBullets, onChange: (e) => setEditBullets(e.target.value) })
+            /* @__PURE__ */ jsxs15("div", { className: "sb-sl-editor-grid", children: [
+              /* @__PURE__ */ jsxs15("label", { className: "sb-field", children: [
+                /* @__PURE__ */ jsx17("span", { className: "sb-label", children: "Bullets (one per line)" }),
+                /* @__PURE__ */ jsx17("textarea", { className: "sb-textarea", rows: 3, value: editBullets, onChange: (e) => setEditBullets(e.target.value) })
               ] }),
-              /* @__PURE__ */ jsxs14("label", { className: "sb-field", children: [
-                /* @__PURE__ */ jsx16("span", { className: "sb-label", children: "Speaker notes" }),
-                /* @__PURE__ */ jsx16("textarea", { className: "sb-textarea", rows: 3, value: editNotes, onChange: (e) => setEditNotes(e.target.value) })
+              /* @__PURE__ */ jsxs15("label", { className: "sb-field", children: [
+                /* @__PURE__ */ jsx17("span", { className: "sb-label", children: "Speaker notes" }),
+                /* @__PURE__ */ jsx17("textarea", { className: "sb-textarea", rows: 3, value: editNotes, onChange: (e) => setEditNotes(e.target.value) })
               ] })
             ] }),
-            /* @__PURE__ */ jsxs14("label", { className: "sb-field", children: [
-              /* @__PURE__ */ jsxs14("span", { className: "sb-label", children: [
+            /* @__PURE__ */ jsxs15("label", { className: "sb-field", children: [
+              /* @__PURE__ */ jsxs15("span", { className: "sb-label", children: [
                 "Visual art direction prompt (used when clicking Regenerate Visual)",
-                capabilities?.image_generate ? /* @__PURE__ */ jsx16("span", { className: "sb-mono", style: { marginLeft: 8, fontSize: 10.5, color: "var(--ui-accent)" }, children: [capabilities.image_gen_provider, capabilities.image_gen_model].filter(Boolean).join(" \xB7 ") }) : null
+                capabilities?.image_generate ? /* @__PURE__ */ jsx17("span", { className: "sb-mono", style: { marginLeft: 8, fontSize: 10.5, color: "var(--ui-accent)" }, children: [capabilities.image_gen_provider, capabilities.image_gen_model].filter(Boolean).join(" \xB7 ") }) : null
               ] }),
-              /* @__PURE__ */ jsx16(
+              /* @__PURE__ */ jsx17(
                 "input",
                 {
                   className: "sb-input",
@@ -10747,9 +11982,9 @@ ${s.notes}
                 }
               )
             ] }),
-            /* @__PURE__ */ jsxs14("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
-              /* @__PURE__ */ jsxs14("div", { style: { display: "flex", gap: 6 }, children: [
-                /* @__PURE__ */ jsxs14(
+            /* @__PURE__ */ jsxs15("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
+              /* @__PURE__ */ jsxs15("div", { style: { display: "flex", gap: 6 }, children: [
+                /* @__PURE__ */ jsxs15(
                   "button",
                   {
                     type: "button",
@@ -10757,12 +11992,12 @@ ${s.notes}
                     disabled: regenBusy,
                     onClick: () => regenerateCurrentSlideVisual(editImgMode === "none" ? "full_slide" : editImgMode),
                     children: [
-                      regenBusy ? /* @__PURE__ */ jsx16(HermesSpinner, { size: 12 }) : /* @__PURE__ */ jsx16(Icon, { name: "Wand2", size: 12 }),
+                      regenBusy ? /* @__PURE__ */ jsx17(HermesSpinner, { size: 12 }) : /* @__PURE__ */ jsx17(Icon, { name: "Wand2", size: 12 }),
                       " Regenerate This Slide's Visual"
                     ]
                   }
                 ),
-                sl.image_file || sl.image_url ? /* @__PURE__ */ jsx16(
+                sl.image_file || sl.image_url ? /* @__PURE__ */ jsx17(
                   "button",
                   {
                     type: "button",
@@ -10773,19 +12008,19 @@ ${s.notes}
                   }
                 ) : null
               ] }),
-              /* @__PURE__ */ jsxs14("div", { style: { display: "flex", gap: 6 }, children: [
-                /* @__PURE__ */ jsx16("button", { type: "button", className: "sb-btn", onClick: () => setEditing(false), children: "Cancel" }),
-                /* @__PURE__ */ jsx16("button", { type: "button", className: "sb-btn sb-btn-primary", disabled: savingSlide, onClick: () => saveSlideEdit(), children: savingSlide ? "Saving..." : "Save Slide" })
+              /* @__PURE__ */ jsxs15("div", { style: { display: "flex", gap: 6 }, children: [
+                /* @__PURE__ */ jsx17("button", { type: "button", className: "sb-btn", onClick: () => setEditing(false), children: "Cancel" }),
+                /* @__PURE__ */ jsx17("button", { type: "button", className: "sb-btn sb-btn-primary", disabled: savingSlide, onClick: () => saveSlideEdit(), children: savingSlide ? "Saving..." : "Save Slide" })
               ] })
             ] })
           ] }) : null,
-          showNotes && sl.notes ? /* @__PURE__ */ jsxs14("div", { className: "sb-quote-box", children: [
-            /* @__PURE__ */ jsx16("strong", { style: { display: "block", fontSize: 10.5, letterSpacing: "0.06em", color: "var(--ui-text-tertiary)", marginBottom: 3 }, children: "SPEAKER NOTES" }),
+          showNotes && sl.notes ? /* @__PURE__ */ jsxs15("div", { className: "sb-quote-box", children: [
+            /* @__PURE__ */ jsx17("strong", { style: { display: "block", fontSize: 10.5, letterSpacing: "0.06em", color: "var(--ui-text-tertiary)", marginBottom: 3 }, children: "SPEAKER NOTES" }),
             sl.notes
           ] }) : null,
-          /* @__PURE__ */ jsx16("div", { className: "sb-slide-strip sb-scroll", children: slides.map((s, sIdx) => {
+          /* @__PURE__ */ jsx17("div", { className: "sb-slide-strip sb-scroll", children: slides.map((s, sIdx) => {
             const lColor = LAYOUT_ACCENTS[s.layout] || "var(--ui-accent)";
-            return /* @__PURE__ */ jsxs14(
+            return /* @__PURE__ */ jsxs15(
               "button",
               {
                 type: "button",
@@ -10793,63 +12028,63 @@ ${s.notes}
                 "data-active": sIdx === idx,
                 onClick: () => setIdx(sIdx),
                 children: [
-                  /* @__PURE__ */ jsx16("div", { style: { height: 2.5, borderRadius: 2, background: sIdx === idx ? lColor : "var(--ui-stroke-tertiary)", marginBottom: 6 } }),
-                  /* @__PURE__ */ jsxs14("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
-                    /* @__PURE__ */ jsx16("span", { className: "sb-mono", style: { fontSize: 10, color: sIdx === idx ? lColor : "var(--ui-text-tertiary)", fontWeight: 700 }, children: String(sIdx + 1).padStart(2, "0") }),
-                    /* @__PURE__ */ jsx16("span", { className: "sb-mono", style: { fontSize: 9, textTransform: "uppercase", color: "var(--ui-text-tertiary)" }, children: s.stat?.value || s.layout || "slide" })
+                  /* @__PURE__ */ jsx17("div", { style: { height: 2.5, borderRadius: 2, background: sIdx === idx ? lColor : "var(--ui-stroke-tertiary)", marginBottom: 6 } }),
+                  /* @__PURE__ */ jsxs15("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center" }, children: [
+                    /* @__PURE__ */ jsx17("span", { className: "sb-mono", style: { fontSize: 10, color: sIdx === idx ? lColor : "var(--ui-text-tertiary)", fontWeight: 700 }, children: String(sIdx + 1).padStart(2, "0") }),
+                    /* @__PURE__ */ jsx17("span", { className: "sb-mono", style: { fontSize: 9, textTransform: "uppercase", color: "var(--ui-text-tertiary)" }, children: s.stat?.value || s.layout || "slide" })
                   ] }),
-                  /* @__PURE__ */ jsx16("div", { style: { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontWeight: 580, marginTop: 4, color: "var(--ui-text-primary)" }, children: s.title })
+                  /* @__PURE__ */ jsx17("div", { style: { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontWeight: 580, marginTop: 4, color: "var(--ui-text-primary)" }, children: s.title })
                 ]
               },
               sIdx
             );
           }) })
         ] }),
-        presenting ? /* @__PURE__ */ jsx16(
+        presenting ? /* @__PURE__ */ jsx17(
           "div",
           {
             className: "sb-modal-backdrop sb-slideshow-backdrop",
             style: { flexDirection: "column", gap: 14, zIndex: 80 },
             onClick: () => setPresenting(false),
-            children: /* @__PURE__ */ jsxs14(
+            children: /* @__PURE__ */ jsxs15(
               "div",
               {
                 className: "sb-slideshow-shell",
                 onClick: (e) => e.stopPropagation(),
                 children: [
-                  /* @__PURE__ */ jsxs14("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }, children: [
-                    /* @__PURE__ */ jsxs14("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
-                      /* @__PURE__ */ jsx16("span", { className: "sb-kind-tag", children: "Slideshow" }),
-                      /* @__PURE__ */ jsxs14("span", { className: "sb-mono", style: { fontSize: 12.5, color: "var(--ui-text-secondary)" }, children: [
+                  /* @__PURE__ */ jsxs15("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }, children: [
+                    /* @__PURE__ */ jsxs15("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
+                      /* @__PURE__ */ jsx17("span", { className: "sb-kind-tag", children: "Slideshow" }),
+                      /* @__PURE__ */ jsxs15("span", { className: "sb-mono", style: { fontSize: 12.5, color: "var(--ui-text-secondary)" }, children: [
                         mins,
                         ":",
                         secs
                       ] }),
-                      /* @__PURE__ */ jsxs14("span", { className: "sb-mono", style: { fontSize: 11.5, color: "var(--ui-text-tertiary)" }, children: [
+                      /* @__PURE__ */ jsxs15("span", { className: "sb-mono", style: { fontSize: 11.5, color: "var(--ui-text-tertiary)" }, children: [
                         "Slide ",
                         idx + 1,
                         " of ",
                         slides.length
                       ] })
                     ] }),
-                    /* @__PURE__ */ jsxs14("div", { style: { display: "flex", gap: 6 }, children: [
-                      /* @__PURE__ */ jsx16("button", { type: "button", className: "sb-btn", disabled: idx === 0, onClick: () => setIdx((i) => Math.max(0, i - 1)), children: "Prev" }),
-                      /* @__PURE__ */ jsx16("button", { type: "button", className: "sb-btn", disabled: idx >= slides.length - 1, onClick: () => setIdx((i) => Math.min(slides.length - 1, i + 1)), children: "Next" }),
-                      /* @__PURE__ */ jsxs14("button", { type: "button", className: "sb-btn", onClick: () => setPresenting(false), children: [
-                        /* @__PURE__ */ jsx16(Icon, { name: "X", size: 13 }),
+                    /* @__PURE__ */ jsxs15("div", { style: { display: "flex", gap: 6 }, children: [
+                      /* @__PURE__ */ jsx17("button", { type: "button", className: "sb-btn", disabled: idx === 0, onClick: () => setIdx((i) => Math.max(0, i - 1)), children: "Prev" }),
+                      /* @__PURE__ */ jsx17("button", { type: "button", className: "sb-btn", disabled: idx >= slides.length - 1, onClick: () => setIdx((i) => Math.min(slides.length - 1, i + 1)), children: "Next" }),
+                      /* @__PURE__ */ jsxs15("button", { type: "button", className: "sb-btn", onClick: () => setPresenting(false), children: [
+                        /* @__PURE__ */ jsx17(Icon, { name: "X", size: 13 }),
                         " Exit"
                       ] })
                     ] })
                   ] }),
                   renderSlideCard(sl, idx, true),
-                  /* @__PURE__ */ jsxs14("div", { className: `sb-slideshow-foot${nextSl ? " sb-slideshow-foot-split" : ""}`, children: [
-                    sl.notes ? /* @__PURE__ */ jsxs14("div", { className: "sb-quote-box", style: { background: "var(--sb-surface)" }, children: [
-                      /* @__PURE__ */ jsx16("strong", { style: { display: "block", fontSize: 10.5, letterSpacing: "0.06em", color: "var(--ui-text-tertiary)", marginBottom: 3 }, children: "SPEAKER NOTES" }),
+                  /* @__PURE__ */ jsxs15("div", { className: `sb-slideshow-foot${nextSl ? " sb-slideshow-foot-split" : ""}`, children: [
+                    sl.notes ? /* @__PURE__ */ jsxs15("div", { className: "sb-quote-box", style: { background: "var(--sb-surface)" }, children: [
+                      /* @__PURE__ */ jsx17("strong", { style: { display: "block", fontSize: 10.5, letterSpacing: "0.06em", color: "var(--ui-text-tertiary)", marginBottom: 3 }, children: "SPEAKER NOTES" }),
                       sl.notes
-                    ] }) : /* @__PURE__ */ jsx16("div", {}),
-                    nextSl ? /* @__PURE__ */ jsxs14("div", { className: "sb-ledger-row", style: { gap: 4, cursor: "pointer" }, onClick: () => setIdx((i) => Math.min(slides.length - 1, i + 1)), children: [
-                      /* @__PURE__ */ jsx16("span", { className: "sb-mono", style: { fontSize: 10, color: "var(--ui-text-tertiary)", letterSpacing: "0.06em" }, children: "UP NEXT" }),
-                      /* @__PURE__ */ jsx16("strong", { style: { fontSize: 12.5, color: "var(--ui-text-primary)" }, children: nextSl.title })
+                    ] }) : /* @__PURE__ */ jsx17("div", {}),
+                    nextSl ? /* @__PURE__ */ jsxs15("div", { className: "sb-ledger-row", style: { gap: 4, cursor: "pointer" }, onClick: () => setIdx((i) => Math.min(slides.length - 1, i + 1)), children: [
+                      /* @__PURE__ */ jsx17("span", { className: "sb-mono", style: { fontSize: 10, color: "var(--ui-text-tertiary)", letterSpacing: "0.06em" }, children: "UP NEXT" }),
+                      /* @__PURE__ */ jsx17("strong", { style: { fontSize: 12.5, color: "var(--ui-text-primary)" }, children: nextSl.title })
                     ] }) : null
                   ] })
                 ]
@@ -10863,7 +12098,7 @@ ${s.notes}
 }
 
 // desktop-src/components/StudioPanel.jsx
-import { Fragment as Fragment11, jsx as jsx17, jsxs as jsxs15 } from "react/jsx-runtime";
+import { Fragment as Fragment12, jsx as jsx18, jsxs as jsxs16 } from "react/jsx-runtime";
 var STUDIO_FORMATS = [
   { kind: "report", label: "Study Guide", icon: "FileText" },
   { kind: "audio", label: "Audio Overview", icon: "Headphones" },
@@ -10875,6 +12110,22 @@ var STUDIO_FORMATS = [
   { kind: "slides", label: "Slide Deck", icon: "Presentation" }
 ];
 var KIND_META = Object.fromEntries(STUDIO_FORMATS.map((f) => [f.kind, f]));
+var DURATION_MINUTES = {
+  short: 2,
+  medium: 5,
+  long: 12,
+  deep: 20
+};
+var REFINE_CHIPS = {
+  report: ["Go deeper with examples", "Add comparison table", "List open questions"],
+  audio: ["Extend +5 min deeper", "Focus on disagreements", "Add practical takeaways"],
+  mindmap: ["Add deeper sub-branches", "Add cross-branch links", "Expand node summaries"],
+  flashcards: ["Add 10 harder cards", "Focus on mechanisms", "Add memory hints"],
+  quiz: ["Make questions harder", "Add scenario questions", "Cover more sources"],
+  table: ["Cover all active sources", "Add pros and caveats", "Highlight numeric metrics"],
+  infographic: ["Add deeper metric details", "Focus on comparisons", "Include more blocks"],
+  slides: ["Tighten into executive deck", "Add concrete numbers", "Strengthen action titles"]
+};
 function StudioPanel({
   ctx,
   nbId,
@@ -10887,33 +12138,42 @@ function StudioPanel({
   onToggleExpand,
   onSelectArtifact,
   onOpenChunk,
+  onAskChat,
+  onSaveNote,
   onRefresh,
   onError
 }) {
-  const [activeArt, setActiveArt] = useState12(null);
-  const [loadingArt, setLoadingArt] = useState12(false);
-  const [runningKind, setRunningKind] = useState12("");
-  const [stage, setStage] = useState12("");
-  const [focusPrompt, setFocusPrompt] = useState12("");
-  const [showOpts, setShowOpts] = useState12(false);
-  const [template, setTemplate] = useState12("briefing");
-  const [audioStyle, setAudioStyle] = useState12("deep_dive");
-  const [count, setCount] = useState12(8);
-  const [language, setLanguage] = useState12("English");
-  const [includeImages, setIncludeImages] = useState12(false);
-  const [slideModalOpen, setSlideModalOpen] = useState12(false);
-  const [slideModalMode, setSlideModalMode] = useState12("create");
-  const [slideModalArt, setSlideModalArt] = useState12(null);
-  const [openMenuId, setOpenMenuId] = useState12("");
-  const [autoPresentId, setAutoPresentId] = useState12("");
-  const [renameTarget, setRenameTarget] = useState12(null);
-  const [renameValue, setRenameValue] = useState12("");
-  const [inspectTarget, setInspectTarget] = useState12(null);
+  const [activeArt, setActiveArt] = useState13(null);
+  const [loadingArt, setLoadingArt] = useState13(false);
+  const [runningKind, setRunningKind] = useState13("");
+  const [stage, setStage] = useState13("");
+  const [focusPrompt, setFocusPrompt] = useState13("");
+  const [showOpts, setShowOpts] = useState13(false);
+  const [template, setTemplate] = useState13("briefing");
+  const [audioStyle, setAudioStyle] = useState13("deep_dive");
+  const [audioDuration, setAudioDuration] = useState13("medium");
+  const [depth, setDepth] = useState13("standard");
+  const [count, setCount] = useState13(8);
+  const [language, setLanguage] = useState13("English");
+  const [includeImages, setIncludeImages] = useState13(false);
+  const [slideModalOpen, setSlideModalOpen] = useState13(false);
+  const [slideModalMode, setSlideModalMode] = useState13("create");
+  const [slideModalArt, setSlideModalArt] = useState13(null);
+  const [customModalKind, setCustomModalKind] = useState13("");
+  const [refineDraft, setRefineDraft] = useState13("");
+  const [openMenuId, setOpenMenuId] = useState13("");
+  const [autoPresentId, setAutoPresentId] = useState13("");
+  const [renameTarget, setRenameTarget] = useState13(null);
+  const [renameValue, setRenameValue] = useState13("");
+  const [inspectTarget, setInspectTarget] = useState13(null);
   const cancelPollRef = useRef9(null);
-  useEffect10(() => {
+  useEffect12(() => {
+    setRefineDraft("");
+  }, [selectedArtifactId]);
+  useEffect12(() => {
     return () => cancelPollRef.current?.();
   }, []);
-  useEffect10(() => {
+  useEffect12(() => {
     if (!nbId || !selectedArtifactId) {
       setActiveArt(null);
       return;
@@ -10936,9 +12196,12 @@ function StudioPanel({
     setRunningKind(kind);
     setStage(`Generating ${KIND_META[kind]?.label || kind}...`);
     const params = overrideParams || {
-      ...focusPrompt.trim() ? { focus: focusPrompt.trim() } : {},
+      ...focusPrompt.trim() ? { focus: focusPrompt.trim(), instructions: focusPrompt.trim() } : {},
       template,
       style: audioStyle,
+      duration: audioDuration,
+      target_minutes: DURATION_MINUTES[audioDuration] || 5,
+      depth,
       count: Number(count) || 8,
       language,
       ...includeImages && capabilities?.image_generate ? { include_images: true } : {}
@@ -10977,16 +12240,16 @@ function StudioPanel({
       onError?.(err.message || `Could not start ${kind}.`);
     }
   }
-  async function runSlideRevision(aid, revisionPrompt, params) {
-    if (!nbId || !aid || runningKind) return;
-    setRunningKind("slides");
-    setStage("Revising slide deck...");
+  async function runArtifactRevision(aid, revisionPrompt, params, kindHint = "slides") {
+    if (!nbId || !aid || runningKind || !String(revisionPrompt || "").trim()) return;
+    setRunningKind(kindHint);
+    setStage(`Refining ${KIND_META[kindHint]?.label || kindHint}...`);
     try {
       const { job } = await api(`/notebooks/${encodeURIComponent(nbId)}/artifacts/${encodeURIComponent(aid)}/revise`, {
         method: "POST",
         body: {
-          prompt: revisionPrompt,
-          params,
+          prompt: String(revisionPrompt).trim(),
+          params: params || {},
           source_ids: params?.source_ids
         }
       });
@@ -10994,10 +12257,11 @@ function StudioPanel({
       cancelPollRef.current = pollJob(
         ctx,
         job,
-        (j) => setStage(j.stage || "Revising..."),
+        (j) => setStage(j.stage || "Refining..."),
         async (result) => {
           setRunningKind("");
           setStage("");
+          setRefineDraft("");
           await onRefresh();
           if (result?.id) {
             setActiveArt(result);
@@ -11007,13 +12271,13 @@ function StudioPanel({
         (err) => {
           setRunningKind("");
           setStage("");
-          onError?.(err.message || "Could not revise slide deck.");
+          onError?.(err.message || "Could not refine artifact.");
         }
       );
     } catch (err) {
       setRunningKind("");
       setStage("");
-      onError?.(err.message || "Could not start slide revision.");
+      onError?.(err.message || "Could not start artifact revision.");
     }
   }
   async function deleteArtifact(e, aid) {
@@ -11077,13 +12341,13 @@ function StudioPanel({
     return (art?.source_ids || []).map((sid) => map[sid] || sid);
   }
   function renderViewer() {
-    if (loadingArt) return /* @__PURE__ */ jsx17("div", { className: "sb-empty", children: "Loading artifact..." });
+    if (loadingArt) return /* @__PURE__ */ jsx18("div", { className: "sb-empty", children: "Loading artifact..." });
     if (!activeArt) return null;
     switch (activeArt.kind) {
       case "report":
-        return /* @__PURE__ */ jsx17(StudyGuideView, { artifact: activeArt, onOpenChunk });
+        return /* @__PURE__ */ jsx18(StudyGuideView, { artifact: activeArt, onOpenChunk });
       case "audio":
-        return /* @__PURE__ */ jsx17(
+        return /* @__PURE__ */ jsx18(
           AudioOverviewView,
           {
             nbId,
@@ -11093,7 +12357,7 @@ function StudioPanel({
           }
         );
       case "flashcards":
-        return /* @__PURE__ */ jsx17(
+        return /* @__PURE__ */ jsx18(
           FlashcardsView,
           {
             nbId,
@@ -11104,15 +12368,31 @@ function StudioPanel({
           }
         );
       case "quiz":
-        return /* @__PURE__ */ jsx17(QuizView, { artifact: activeArt, onOpenChunk });
+        return /* @__PURE__ */ jsx18(QuizView, { artifact: activeArt, onOpenChunk });
       case "mindmap":
-        return /* @__PURE__ */ jsx17(MindMapView, { artifact: activeArt, onOpenChunk });
+        return /* @__PURE__ */ jsx18(
+          MindMapView,
+          {
+            ctx,
+            nbId,
+            artifact: activeArt,
+            expanded,
+            onToggleExpand,
+            onOpenChunk,
+            onArtifactUpdated: (updated) => {
+              setActiveArt(updated);
+              onRefresh?.();
+            },
+            onAskChat,
+            onSaveNote
+          }
+        );
       case "infographic":
-        return /* @__PURE__ */ jsx17(InfographicView, { artifact: activeArt, onOpenChunk });
+        return /* @__PURE__ */ jsx18(InfographicView, { artifact: activeArt, onOpenChunk });
       case "table":
-        return /* @__PURE__ */ jsx17(DataTableView, { artifact: activeArt, onOpenChunk });
+        return /* @__PURE__ */ jsx18(DataTableView, { artifact: activeArt, onOpenChunk });
       case "slides":
-        return /* @__PURE__ */ jsx17(
+        return /* @__PURE__ */ jsx18(
           SlideDeckView,
           {
             ctx,
@@ -11136,14 +12416,14 @@ function StudioPanel({
           }
         );
       default:
-        return /* @__PURE__ */ jsx17("pre", { className: "sb-mono", style: { fontSize: 11 }, children: JSON.stringify(activeArt.spec, null, 2) });
+        return /* @__PURE__ */ jsx18("pre", { className: "sb-mono", style: { fontSize: 11 }, children: JSON.stringify(activeArt.spec, null, 2) });
     }
   }
-  return /* @__PURE__ */ jsxs15("aside", { className: "sb-pane sb-pane-right", "aria-label": "Studio", children: [
-    selectedArtifactId && activeArt ? /* @__PURE__ */ jsxs15("div", { className: "sb-viewer", children: [
-      /* @__PURE__ */ jsxs15("div", { className: "sb-viewer-head", children: [
-        /* @__PURE__ */ jsxs15("div", { style: { display: "flex", alignItems: "center", gap: 6, minWidth: 0 }, children: [
-          /* @__PURE__ */ jsx17(
+  return /* @__PURE__ */ jsxs16("aside", { className: "sb-pane sb-pane-right", "aria-label": "Studio", children: [
+    selectedArtifactId && activeArt ? /* @__PURE__ */ jsxs16("div", { className: "sb-viewer", children: [
+      /* @__PURE__ */ jsxs16("div", { className: "sb-viewer-head", children: [
+        /* @__PURE__ */ jsxs16("div", { style: { display: "flex", alignItems: "center", gap: 6, minWidth: 0 }, children: [
+          /* @__PURE__ */ jsx18(
             "button",
             {
               type: "button",
@@ -11153,24 +12433,24 @@ function StudioPanel({
                 onSelectArtifact?.(null);
                 if (expanded) onToggleExpand?.();
               },
-              children: /* @__PURE__ */ jsx17(Icon, { name: "ArrowLeft", size: 14 })
+              children: /* @__PURE__ */ jsx18(Icon, { name: "ArrowLeft", size: 14 })
             }
           ),
-          /* @__PURE__ */ jsxs15("div", { style: { minWidth: 0 }, children: [
-            /* @__PURE__ */ jsx17("div", { className: "sb-src-title", title: activeArt.title, children: activeArt.title }),
-            /* @__PURE__ */ jsxs15("div", { style: { fontSize: 11, color: "var(--ui-text-tertiary)", display: "flex", gap: 6, alignItems: "center" }, children: [
-              /* @__PURE__ */ jsx17("span", { children: KIND_META[activeArt.kind]?.label || activeArt.kind }),
-              activeArt.grounding?.model ? /* @__PURE__ */ jsxs15("span", { children: [
+          /* @__PURE__ */ jsxs16("div", { style: { minWidth: 0 }, children: [
+            /* @__PURE__ */ jsx18("div", { className: "sb-src-title", title: activeArt.title, children: activeArt.title }),
+            /* @__PURE__ */ jsxs16("div", { style: { fontSize: 11, color: "var(--ui-text-tertiary)", display: "flex", gap: 6, alignItems: "center" }, children: [
+              /* @__PURE__ */ jsx18("span", { children: KIND_META[activeArt.kind]?.label || activeArt.kind }),
+              activeArt.grounding?.model ? /* @__PURE__ */ jsxs16("span", { children: [
                 "| ",
                 activeArt.grounding.model
               ] }) : null,
-              !activeArt.grounding?.model && activeArt.grounding?.mode === "extractive" ? /* @__PURE__ */ jsx17("span", { children: "| Local extractive" }) : null,
-              activeArt.stale ? /* @__PURE__ */ jsx17("span", { className: "sb-verdict", "data-v": "partial", children: "Stale" }) : null
+              !activeArt.grounding?.model && activeArt.grounding?.mode === "extractive" ? /* @__PURE__ */ jsx18("span", { children: "| Local extractive" }) : null,
+              activeArt.stale ? /* @__PURE__ */ jsx18("span", { className: "sb-verdict", "data-v": "partial", children: "Stale" }) : null
             ] })
           ] })
         ] }),
-        /* @__PURE__ */ jsxs15("div", { style: { display: "flex", gap: 4 }, children: [
-          activeArt.stale ? /* @__PURE__ */ jsxs15(
+        /* @__PURE__ */ jsxs16("div", { style: { display: "flex", gap: 4 }, children: [
+          activeArt.stale ? /* @__PURE__ */ jsxs16(
             "button",
             {
               type: "button",
@@ -11179,33 +12459,90 @@ function StudioPanel({
               onClick: () => runGenerator(activeArt.kind, activeArt.params || {}),
               title: "Underlying source changed: regenerate artifact from updated sources",
               children: [
-                /* @__PURE__ */ jsx17(Icon, { name: "RefreshCw", size: 12 }),
+                /* @__PURE__ */ jsx18(Icon, { name: "RefreshCw", size: 12 }),
                 " Refresh"
               ]
             }
           ) : null,
-          onToggleExpand ? /* @__PURE__ */ jsx17(
+          onToggleExpand ? /* @__PURE__ */ jsx18(
             "button",
             {
               type: "button",
               className: "sb-btn sb-btn-icon",
               title: expanded ? "Dock Studio rail" : "Expand Studio canvas",
               onClick: onToggleExpand,
-              children: /* @__PURE__ */ jsx17(Icon, { name: expanded ? "Minimize2" : "Maximize2", size: 13 })
+              children: /* @__PURE__ */ jsx18(Icon, { name: expanded ? "Minimize2" : "Maximize2", size: 13 })
             }
           ) : null
         ] })
       ] }),
-      runningKind ? /* @__PURE__ */ jsxs15("div", { style: { padding: "7px 14px", fontSize: 11.5, color: "var(--ui-text-secondary)", display: "flex", alignItems: "center", gap: 7, borderBottom: "1px solid var(--ui-stroke-tertiary)" }, children: [
-        /* @__PURE__ */ jsx17(HermesSpinner, { size: 12 }),
-        /* @__PURE__ */ jsx17("span", { children: stage })
+      runningKind ? /* @__PURE__ */ jsxs16("div", { style: { padding: "7px 14px", fontSize: 11.5, color: "var(--ui-text-secondary)", display: "flex", alignItems: "center", gap: 7, borderBottom: "1px solid var(--ui-stroke-tertiary)" }, children: [
+        /* @__PURE__ */ jsx18(HermesSpinner, { size: 12 }),
+        /* @__PURE__ */ jsx18("span", { children: stage })
       ] }) : null,
-      /* @__PURE__ */ jsx17("div", { className: "sb-viewer-body sb-scroll", children: renderViewer() })
-    ] }) : /* @__PURE__ */ jsxs15(Fragment11, { children: [
-      /* @__PURE__ */ jsxs15("div", { className: "sb-pane-head", children: [
-        /* @__PURE__ */ jsx17("span", { className: "sb-pane-title", children: "Studio" }),
-        /* @__PURE__ */ jsxs15("div", { style: { display: "flex", alignItems: "center", gap: 6 }, children: [
-          /* @__PURE__ */ jsxs15(
+      /* @__PURE__ */ jsx18("div", { className: "sb-viewer-body sb-scroll", children: renderViewer() }),
+      /* @__PURE__ */ jsxs16("div", { className: "sb-refine-bar", children: [
+        /* @__PURE__ */ jsxs16("div", { style: { display: "flex", gap: 5, flexWrap: "wrap", alignItems: "center" }, children: [
+          /* @__PURE__ */ jsx18("span", { style: { fontSize: 10.5, fontWeight: 650, color: "var(--ui-text-tertiary)", textTransform: "uppercase", letterSpacing: "0.04em" }, children: "Refine" }),
+          (REFINE_CHIPS[activeArt.kind] || []).map((chip) => /* @__PURE__ */ jsx18(
+            "button",
+            {
+              type: "button",
+              className: "sb-chip-q",
+              style: { fontSize: 11, padding: "2px 8px" },
+              disabled: Boolean(runningKind),
+              onClick: () => {
+                const nextParams = activeArt.kind === "audio" && chip.includes("+5 min") ? { target_minutes: Math.min(30, Number(activeArt?.spec?.target_minutes || 5) + 5) } : {};
+                runArtifactRevision(activeArt.id, chip, nextParams, activeArt.kind);
+              },
+              children: chip
+            },
+            chip
+          ))
+        ] }),
+        /* @__PURE__ */ jsxs16(
+          "form",
+          {
+            onSubmit: (e) => {
+              e.preventDefault();
+              if (!refineDraft.trim()) return;
+              runArtifactRevision(activeArt.id, refineDraft.trim(), {}, activeArt.kind);
+            },
+            style: { display: "flex", gap: 6, alignItems: "center" },
+            children: [
+              /* @__PURE__ */ jsx18(
+                "input",
+                {
+                  className: "sb-input",
+                  style: { flex: 1, height: 28, fontSize: 12 },
+                  value: refineDraft,
+                  onChange: (e) => setRefineDraft(e.target.value),
+                  placeholder: `Steer or deepen this ${KIND_META[activeArt.kind]?.label || "artifact"} with Hermes...`,
+                  disabled: Boolean(runningKind)
+                }
+              ),
+              /* @__PURE__ */ jsxs16(
+                "button",
+                {
+                  type: "submit",
+                  className: "sb-btn sb-btn-primary",
+                  style: { height: 28 },
+                  disabled: Boolean(runningKind) || !refineDraft.trim(),
+                  children: [
+                    /* @__PURE__ */ jsx18(Icon, { name: "Sparkles", size: 12 }),
+                    " Refine"
+                  ]
+                }
+              )
+            ]
+          }
+        )
+      ] })
+    ] }) : /* @__PURE__ */ jsxs16(Fragment12, { children: [
+      /* @__PURE__ */ jsxs16("div", { className: "sb-pane-head", children: [
+        /* @__PURE__ */ jsx18("span", { className: "sb-pane-title", children: "Studio" }),
+        /* @__PURE__ */ jsxs16("div", { style: { display: "flex", alignItems: "center", gap: 6 }, children: [
+          /* @__PURE__ */ jsxs16(
             "button",
             {
               type: "button",
@@ -11214,16 +12551,16 @@ function StudioPanel({
               onClick: () => setShowOpts((v) => !v),
               title: "Configure report template, audio style, item count, language, and AI illustrations",
               children: [
-                /* @__PURE__ */ jsx17(Icon, { name: "SlidersHorizontal", size: 12 }),
+                /* @__PURE__ */ jsx18(Icon, { name: "SlidersHorizontal", size: 12 }),
                 " Options"
               ]
             }
           ),
-          /* @__PURE__ */ jsx17("span", { className: "sb-num", style: { fontSize: 11, color: "var(--ui-text-tertiary)" }, children: artifacts.length })
+          /* @__PURE__ */ jsx18("span", { className: "sb-num", style: { fontSize: 11, color: "var(--ui-text-tertiary)" }, children: artifacts.length })
         ] })
       ] }),
-      /* @__PURE__ */ jsxs15("div", { style: { padding: "10px 12px 0", display: "flex", flexDirection: "column", gap: 8 }, children: [
-        /* @__PURE__ */ jsx17(
+      /* @__PURE__ */ jsxs16("div", { style: { padding: "10px 12px 0", display: "flex", flexDirection: "column", gap: 8 }, children: [
+        /* @__PURE__ */ jsx18(
           "input",
           {
             className: "sb-input",
@@ -11233,50 +12570,72 @@ function StudioPanel({
             "aria-label": "Studio focus topic"
           }
         ),
-        showOpts ? /* @__PURE__ */ jsxs15("div", { className: "sb-ledger-row", style: { gap: 7, padding: "8px 10px" }, children: [
-          /* @__PURE__ */ jsxs15("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }, children: [
-            /* @__PURE__ */ jsxs15("label", { className: "sb-field", children: [
-              /* @__PURE__ */ jsx17("span", { className: "sb-label", style: { fontSize: 10.5 }, children: "Report template" }),
-              /* @__PURE__ */ jsxs15("select", { className: "sb-select", value: template, onChange: (e) => setTemplate(e.target.value), children: [
-                /* @__PURE__ */ jsx17("option", { value: "briefing", children: "Briefing" }),
-                /* @__PURE__ */ jsx17("option", { value: "study_guide", children: "Study Guide" }),
-                /* @__PURE__ */ jsx17("option", { value: "faq", children: "FAQ" }),
-                /* @__PURE__ */ jsx17("option", { value: "timeline", children: "Timeline" }),
-                /* @__PURE__ */ jsx17("option", { value: "blog", children: "Blog Post" }),
-                /* @__PURE__ */ jsx17("option", { value: "exec_memo", children: "Exec Memo" })
+        showOpts ? /* @__PURE__ */ jsxs16("div", { className: "sb-ledger-row", style: { gap: 7, padding: "8px 10px" }, children: [
+          /* @__PURE__ */ jsxs16("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }, children: [
+            /* @__PURE__ */ jsxs16("label", { className: "sb-field", children: [
+              /* @__PURE__ */ jsx18("span", { className: "sb-label", style: { fontSize: 10.5 }, children: "Report template" }),
+              /* @__PURE__ */ jsxs16("select", { className: "sb-select", value: template, onChange: (e) => setTemplate(e.target.value), children: [
+                /* @__PURE__ */ jsx18("option", { value: "briefing", children: "Briefing" }),
+                /* @__PURE__ */ jsx18("option", { value: "study_guide", children: "Study Guide" }),
+                /* @__PURE__ */ jsx18("option", { value: "deep_dossier", children: "Deep Dossier" }),
+                /* @__PURE__ */ jsx18("option", { value: "literature_review", children: "Literature Review" }),
+                /* @__PURE__ */ jsx18("option", { value: "technical_audit", children: "Technical Audit" }),
+                /* @__PURE__ */ jsx18("option", { value: "faq", children: "FAQ" }),
+                /* @__PURE__ */ jsx18("option", { value: "timeline", children: "Timeline" }),
+                /* @__PURE__ */ jsx18("option", { value: "blog", children: "Blog Post" }),
+                /* @__PURE__ */ jsx18("option", { value: "exec_memo", children: "Exec Memo" })
               ] })
             ] }),
-            /* @__PURE__ */ jsxs15("label", { className: "sb-field", children: [
-              /* @__PURE__ */ jsx17("span", { className: "sb-label", style: { fontSize: 10.5 }, children: "Audio style" }),
-              /* @__PURE__ */ jsxs15("select", { className: "sb-select", value: audioStyle, onChange: (e) => setAudioStyle(e.target.value), children: [
-                /* @__PURE__ */ jsx17("option", { value: "deep_dive", children: "Deep Dive" }),
-                /* @__PURE__ */ jsx17("option", { value: "debate", children: "Debate" }),
-                /* @__PURE__ */ jsx17("option", { value: "brief", children: "Quick Brief" }),
-                /* @__PURE__ */ jsx17("option", { value: "critique", children: "Critique" })
+            /* @__PURE__ */ jsxs16("label", { className: "sb-field", children: [
+              /* @__PURE__ */ jsx18("span", { className: "sb-label", style: { fontSize: 10.5 }, children: "Audio style" }),
+              /* @__PURE__ */ jsxs16("select", { className: "sb-select", value: audioStyle, onChange: (e) => setAudioStyle(e.target.value), children: [
+                /* @__PURE__ */ jsx18("option", { value: "deep_dive", children: "Deep Dive" }),
+                /* @__PURE__ */ jsx18("option", { value: "debate", children: "Debate" }),
+                /* @__PURE__ */ jsx18("option", { value: "brief", children: "Quick Brief" }),
+                /* @__PURE__ */ jsx18("option", { value: "critique", children: "Critique" })
               ] })
             ] }),
-            /* @__PURE__ */ jsxs15("label", { className: "sb-field", children: [
-              /* @__PURE__ */ jsx17("span", { className: "sb-label", style: { fontSize: 10.5 }, children: "Items / slides" }),
-              /* @__PURE__ */ jsxs15("select", { className: "sb-select", value: count, onChange: (e) => setCount(Number(e.target.value)), children: [
-                /* @__PURE__ */ jsx17("option", { value: 5, children: "5" }),
-                /* @__PURE__ */ jsx17("option", { value: 8, children: "8" }),
-                /* @__PURE__ */ jsx17("option", { value: 12, children: "12" })
+            /* @__PURE__ */ jsxs16("label", { className: "sb-field", children: [
+              /* @__PURE__ */ jsx18("span", { className: "sb-label", style: { fontSize: 10.5 }, children: "Audio length" }),
+              /* @__PURE__ */ jsxs16("select", { className: "sb-select", value: audioDuration, onChange: (e) => setAudioDuration(e.target.value), children: [
+                /* @__PURE__ */ jsx18("option", { value: "short", children: "2 min Quick" }),
+                /* @__PURE__ */ jsx18("option", { value: "medium", children: "5 min Standard" }),
+                /* @__PURE__ */ jsx18("option", { value: "long", children: "12 min Deep Dive" }),
+                /* @__PURE__ */ jsx18("option", { value: "deep", children: "20 min Extended" })
               ] })
             ] }),
-            /* @__PURE__ */ jsxs15("label", { className: "sb-field", children: [
-              /* @__PURE__ */ jsx17("span", { className: "sb-label", style: { fontSize: 10.5 }, children: "Language" }),
-              /* @__PURE__ */ jsxs15("select", { className: "sb-select", value: language, onChange: (e) => setLanguage(e.target.value), children: [
-                /* @__PURE__ */ jsx17("option", { value: "English", children: "English" }),
-                /* @__PURE__ */ jsx17("option", { value: "Spanish", children: "Spanish" }),
-                /* @__PURE__ */ jsx17("option", { value: "French", children: "French" }),
-                /* @__PURE__ */ jsx17("option", { value: "German", children: "German" }),
-                /* @__PURE__ */ jsx17("option", { value: "Japanese", children: "Japanese" }),
-                /* @__PURE__ */ jsx17("option", { value: "Portuguese", children: "Portuguese" })
+            /* @__PURE__ */ jsxs16("label", { className: "sb-field", children: [
+              /* @__PURE__ */ jsx18("span", { className: "sb-label", style: { fontSize: 10.5 }, children: "Depth" }),
+              /* @__PURE__ */ jsxs16("select", { className: "sb-select", value: depth, onChange: (e) => setDepth(e.target.value), children: [
+                /* @__PURE__ */ jsx18("option", { value: "concise", children: "Concise" }),
+                /* @__PURE__ */ jsx18("option", { value: "standard", children: "Standard" }),
+                /* @__PURE__ */ jsx18("option", { value: "comprehensive", children: "Comprehensive" })
+              ] })
+            ] }),
+            /* @__PURE__ */ jsxs16("label", { className: "sb-field", children: [
+              /* @__PURE__ */ jsx18("span", { className: "sb-label", style: { fontSize: 10.5 }, children: "Items / slides" }),
+              /* @__PURE__ */ jsxs16("select", { className: "sb-select", value: count, onChange: (e) => setCount(Number(e.target.value)), children: [
+                /* @__PURE__ */ jsx18("option", { value: 5, children: "5" }),
+                /* @__PURE__ */ jsx18("option", { value: 8, children: "8" }),
+                /* @__PURE__ */ jsx18("option", { value: 12, children: "12" }),
+                /* @__PURE__ */ jsx18("option", { value: 20, children: "20" }),
+                /* @__PURE__ */ jsx18("option", { value: 30, children: "30" })
+              ] })
+            ] }),
+            /* @__PURE__ */ jsxs16("label", { className: "sb-field", children: [
+              /* @__PURE__ */ jsx18("span", { className: "sb-label", style: { fontSize: 10.5 }, children: "Language" }),
+              /* @__PURE__ */ jsxs16("select", { className: "sb-select", value: language, onChange: (e) => setLanguage(e.target.value), children: [
+                /* @__PURE__ */ jsx18("option", { value: "English", children: "English" }),
+                /* @__PURE__ */ jsx18("option", { value: "Spanish", children: "Spanish" }),
+                /* @__PURE__ */ jsx18("option", { value: "French", children: "French" }),
+                /* @__PURE__ */ jsx18("option", { value: "German", children: "German" }),
+                /* @__PURE__ */ jsx18("option", { value: "Japanese", children: "Japanese" }),
+                /* @__PURE__ */ jsx18("option", { value: "Portuguese", children: "Portuguese" })
               ] })
             ] })
           ] }),
-          capabilities?.image_generate ? /* @__PURE__ */ jsxs15("label", { style: { display: "flex", alignItems: "center", gap: 7, fontSize: 11.5, color: "var(--ui-text-secondary)", cursor: "pointer" }, children: [
-            /* @__PURE__ */ jsx17(
+          capabilities?.image_generate ? /* @__PURE__ */ jsxs16("label", { style: { display: "flex", alignItems: "center", gap: 7, fontSize: 11.5, color: "var(--ui-text-secondary)", cursor: "pointer" }, children: [
+            /* @__PURE__ */ jsx18(
               "input",
               {
                 type: "checkbox",
@@ -11289,36 +12648,49 @@ function StudioPanel({
           ] }) : null
         ] }) : null
       ] }),
-      /* @__PURE__ */ jsx17("div", { className: "sb-studio-grid", children: STUDIO_FORMATS.map((fmt) => /* @__PURE__ */ jsxs15(
-        "button",
-        {
-          type: "button",
-          className: "sb-studio-tile",
-          disabled: !hasActiveSources || Boolean(runningKind),
-          onClick: () => handleTileClick(fmt.kind),
-          title: fmt.kind === "slides" ? "Customize Slide Deck (format, sources, prompt, Hermes ImageGen, outline review)" : `Generate ${fmt.label}`,
-          children: [
-            /* @__PURE__ */ jsx17(Icon, { name: fmt.icon, size: 14, style: { color: "var(--ui-accent)", flexShrink: 0 } }),
-            /* @__PURE__ */ jsx17("span", { children: runningKind === fmt.kind ? "Generating..." : fmt.label })
-          ]
-        },
-        fmt.kind
-      )) }),
-      runningKind ? /* @__PURE__ */ jsxs15("div", { style: { padding: "0 12px 8px", fontSize: 11.5, color: "var(--ui-text-secondary)", display: "flex", alignItems: "center", gap: 7 }, children: [
-        /* @__PURE__ */ jsx17(HermesSpinner, { size: 12 }),
-        /* @__PURE__ */ jsx17("span", { children: stage })
+      /* @__PURE__ */ jsx18("div", { className: "sb-studio-grid", children: STUDIO_FORMATS.map((fmt) => /* @__PURE__ */ jsxs16("div", { className: "sb-studio-tile-wrap", children: [
+        /* @__PURE__ */ jsxs16(
+          "button",
+          {
+            type: "button",
+            className: "sb-studio-tile",
+            disabled: !hasActiveSources || Boolean(runningKind),
+            onClick: () => handleTileClick(fmt.kind),
+            title: fmt.kind === "slides" ? "Customize Slide Deck (format, sources, prompt, Hermes ImageGen, outline review)" : `Generate ${fmt.label}`,
+            children: [
+              /* @__PURE__ */ jsx18(Icon, { name: fmt.icon, size: 14, style: { color: "var(--ui-accent)", flexShrink: 0 } }),
+              /* @__PURE__ */ jsx18("span", { style: { flex: 1, textAlign: "left", overflow: "hidden", textOverflow: "ellipsis" }, children: runningKind === fmt.kind ? "Generating..." : fmt.label })
+            ]
+          }
+        ),
+        fmt.kind !== "slides" ? /* @__PURE__ */ jsx18(
+          "button",
+          {
+            type: "button",
+            className: "sb-studio-tile-cfg",
+            disabled: !hasActiveSources || Boolean(runningKind),
+            title: `Customize ${fmt.label} (duration, depth, sources, focus)`,
+            "aria-label": `Customize ${fmt.label}`,
+            onClick: () => setCustomModalKind(fmt.kind),
+            children: /* @__PURE__ */ jsx18(Icon, { name: "SlidersHorizontal", size: 11 })
+          }
+        ) : null
+      ] }, fmt.kind)) }),
+      runningKind ? /* @__PURE__ */ jsxs16("div", { style: { padding: "0 12px 8px", fontSize: 11.5, color: "var(--ui-text-secondary)", display: "flex", alignItems: "center", gap: 7 }, children: [
+        /* @__PURE__ */ jsx18(HermesSpinner, { size: 12 }),
+        /* @__PURE__ */ jsx18("span", { children: stage })
       ] }) : null,
-      /* @__PURE__ */ jsx17("div", { className: "sb-pane-head", style: { borderTop: "1px solid var(--ui-stroke-tertiary)" }, children: /* @__PURE__ */ jsx17("span", { className: "sb-pane-title", children: "Artifacts" }) }),
-      /* @__PURE__ */ jsx17("div", { className: "sb-art-list sb-scroll", children: artifacts.length === 0 ? /* @__PURE__ */ jsxs15("div", { className: "sb-empty", children: [
-        /* @__PURE__ */ jsx17(Icon, { name: "Layers", size: 22 }),
-        /* @__PURE__ */ jsx17("div", { style: { fontWeight: 600, color: "var(--ui-text-secondary)" }, children: "No artifacts yet" }),
-        /* @__PURE__ */ jsx17("div", { style: { fontSize: 11.5 }, children: "Pick any format above to turn your active sources into an interactive artifact or Audio Overview." })
+      /* @__PURE__ */ jsx18("div", { className: "sb-pane-head", style: { borderTop: "1px solid var(--ui-stroke-tertiary)" }, children: /* @__PURE__ */ jsx18("span", { className: "sb-pane-title", children: "Artifacts" }) }),
+      /* @__PURE__ */ jsx18("div", { className: "sb-art-list sb-scroll", children: artifacts.length === 0 ? /* @__PURE__ */ jsxs16("div", { className: "sb-empty", children: [
+        /* @__PURE__ */ jsx18(Icon, { name: "Layers", size: 22 }),
+        /* @__PURE__ */ jsx18("div", { style: { fontWeight: 600, color: "var(--ui-text-secondary)" }, children: "No artifacts yet" }),
+        /* @__PURE__ */ jsx18("div", { style: { fontSize: 11.5 }, children: "Pick any format above to turn your active sources into an interactive artifact or Audio Overview." })
       ] }) : artifacts.map((art) => {
         const meta = KIND_META[art.kind] || { label: art.kind, icon: "FileText" };
         const isSlides = art.kind === "slides";
         const srcCount = (art.source_ids || []).length;
         const menuOpen = openMenuId === art.id;
-        return /* @__PURE__ */ jsxs15(
+        return /* @__PURE__ */ jsxs16(
           "div",
           {
             className: "sb-art-item",
@@ -11337,22 +12709,22 @@ function StudioPanel({
               }
             },
             children: [
-              /* @__PURE__ */ jsxs15("div", { style: { display: "flex", alignItems: "center", gap: 9, minWidth: 0 }, children: [
-                /* @__PURE__ */ jsx17(Icon, { name: meta.icon, size: 14, style: { color: "var(--ui-accent)", flexShrink: 0 } }),
-                /* @__PURE__ */ jsxs15("div", { style: { minWidth: 0 }, children: [
-                  /* @__PURE__ */ jsx17("div", { className: "sb-src-title", title: art.title, children: art.title }),
-                  /* @__PURE__ */ jsxs15("div", { style: { fontSize: 11, color: "var(--ui-text-tertiary)", display: "flex", alignItems: "center", gap: 5 }, children: [
-                    /* @__PURE__ */ jsx17("span", { children: meta.label }),
-                    srcCount > 0 ? /* @__PURE__ */ jsxs15("span", { children: [
+              /* @__PURE__ */ jsxs16("div", { style: { display: "flex", alignItems: "center", gap: 9, minWidth: 0 }, children: [
+                /* @__PURE__ */ jsx18(Icon, { name: meta.icon, size: 14, style: { color: "var(--ui-accent)", flexShrink: 0 } }),
+                /* @__PURE__ */ jsxs16("div", { style: { minWidth: 0 }, children: [
+                  /* @__PURE__ */ jsx18("div", { className: "sb-src-title", title: art.title, children: art.title }),
+                  /* @__PURE__ */ jsxs16("div", { style: { fontSize: 11, color: "var(--ui-text-tertiary)", display: "flex", alignItems: "center", gap: 5 }, children: [
+                    /* @__PURE__ */ jsx18("span", { children: meta.label }),
+                    srcCount > 0 ? /* @__PURE__ */ jsxs16("span", { children: [
                       "\xB7 ",
                       srcCount,
                       " src"
                     ] }) : null,
-                    art.stale ? /* @__PURE__ */ jsx17("span", { className: "sb-verdict", "data-v": "partial", children: "Stale" }) : null
+                    art.stale ? /* @__PURE__ */ jsx18("span", { className: "sb-verdict", "data-v": "partial", children: "Stale" }) : null
                   ] })
                 ] })
               ] }),
-              /* @__PURE__ */ jsx17("div", { style: { display: "flex", alignItems: "center", gap: 2 }, children: /* @__PURE__ */ jsx17(
+              /* @__PURE__ */ jsx18("div", { style: { display: "flex", alignItems: "center", gap: 2 }, children: /* @__PURE__ */ jsx18(
                 "button",
                 {
                   type: "button",
@@ -11363,11 +12735,11 @@ function StudioPanel({
                     e.stopPropagation();
                     setOpenMenuId((cur) => cur === art.id ? "" : art.id);
                   },
-                  children: /* @__PURE__ */ jsx17(Icon, { name: "MoreVertical", size: 13 })
+                  children: /* @__PURE__ */ jsx18(Icon, { name: "MoreVertical", size: 13 })
                 }
               ) }),
-              menuOpen ? /* @__PURE__ */ jsxs15("div", { className: "sb-art-menu", style: { top: "calc(100% + 2px)", right: 8 }, onClick: (e) => e.stopPropagation(), children: [
-                /* @__PURE__ */ jsxs15(
+              menuOpen ? /* @__PURE__ */ jsxs16("div", { className: "sb-art-menu", style: { top: "calc(100% + 2px)", right: 8 }, onClick: (e) => e.stopPropagation(), children: [
+                /* @__PURE__ */ jsxs16(
                   "button",
                   {
                     type: "button",
@@ -11378,21 +12750,21 @@ function StudioPanel({
                       setRenameValue(art.title || "");
                     },
                     children: [
-                      /* @__PURE__ */ jsx17(Icon, { name: "Edit3", size: 13 }),
+                      /* @__PURE__ */ jsx18(Icon, { name: "Edit3", size: 13 }),
                       " Rename"
                     ]
                   }
                 ),
-                isSlides ? /* @__PURE__ */ jsxs15(Fragment11, { children: [
-                  /* @__PURE__ */ jsxs15("button", { type: "button", className: "sb-art-menu-item", onClick: () => quickDownloadSlideDeck(art, "pdf"), children: [
-                    /* @__PURE__ */ jsx17(Icon, { name: "FileText", size: 13 }),
+                isSlides ? /* @__PURE__ */ jsxs16(Fragment12, { children: [
+                  /* @__PURE__ */ jsxs16("button", { type: "button", className: "sb-art-menu-item", onClick: () => quickDownloadSlideDeck(art, "pdf"), children: [
+                    /* @__PURE__ */ jsx18(Icon, { name: "FileText", size: 13 }),
                     " Download PDF Document (.pdf)"
                   ] }),
-                  /* @__PURE__ */ jsxs15("button", { type: "button", className: "sb-art-menu-item", onClick: () => quickDownloadSlideDeck(art, "pptx"), children: [
-                    /* @__PURE__ */ jsx17(Icon, { name: "Presentation", size: 13 }),
+                  /* @__PURE__ */ jsxs16("button", { type: "button", className: "sb-art-menu-item", onClick: () => quickDownloadSlideDeck(art, "pptx"), children: [
+                    /* @__PURE__ */ jsx18(Icon, { name: "Presentation", size: 13 }),
                     " Download PowerPoint (.pptx)"
                   ] }),
-                  /* @__PURE__ */ jsxs15(
+                  /* @__PURE__ */ jsxs16(
                     "button",
                     {
                       type: "button",
@@ -11403,17 +12775,17 @@ function StudioPanel({
                         onSelectArtifact?.(art.id);
                       },
                       children: [
-                        /* @__PURE__ */ jsx17(Icon, { name: "Play", size: 13 }),
+                        /* @__PURE__ */ jsx18(Icon, { name: "Play", size: 13 }),
                         " Start slideshow"
                       ]
                     }
                   ),
-                  /* @__PURE__ */ jsxs15("button", { type: "button", className: "sb-art-menu-item", onClick: () => openCustomizeSlides("revise", art), children: [
-                    /* @__PURE__ */ jsx17(Icon, { name: "Sparkles", size: 13 }),
+                  /* @__PURE__ */ jsxs16("button", { type: "button", className: "sb-art-menu-item", onClick: () => openCustomizeSlides("revise", art), children: [
+                    /* @__PURE__ */ jsx18(Icon, { name: "Sparkles", size: 13 }),
                     " Revise"
                   ] })
                 ] }) : null,
-                /* @__PURE__ */ jsxs15(
+                /* @__PURE__ */ jsxs16(
                   "button",
                   {
                     type: "button",
@@ -11423,14 +12795,14 @@ function StudioPanel({
                       setInspectTarget(art);
                     },
                     children: [
-                      /* @__PURE__ */ jsx17(Icon, { name: "Info", size: 13 }),
+                      /* @__PURE__ */ jsx18(Icon, { name: "Info", size: 13 }),
                       " View prompt and sources"
                     ]
                   }
                 ),
-                /* @__PURE__ */ jsx17("div", { className: "sb-art-menu-sep" }),
-                /* @__PURE__ */ jsxs15("button", { type: "button", className: "sb-art-menu-item sb-art-menu-danger", onClick: (e) => deleteArtifact(e, art.id), children: [
-                  /* @__PURE__ */ jsx17(Icon, { name: "Trash2", size: 13 }),
+                /* @__PURE__ */ jsx18("div", { className: "sb-art-menu-sep" }),
+                /* @__PURE__ */ jsxs16("button", { type: "button", className: "sb-art-menu-item sb-art-menu-danger", onClick: (e) => deleteArtifact(e, art.id), children: [
+                  /* @__PURE__ */ jsx18(Icon, { name: "Trash2", size: 13 }),
                   " Delete"
                 ] })
               ] }) : null
@@ -11440,7 +12812,7 @@ function StudioPanel({
         );
       }) })
     ] }),
-    /* @__PURE__ */ jsx17(
+    /* @__PURE__ */ jsx18(
       SlideDeckModal,
       {
         open: slideModalOpen,
@@ -11452,18 +12824,39 @@ function StudioPanel({
         mode: slideModalMode,
         onClose: () => setSlideModalOpen(false),
         onGenerate: (params) => runGenerator("slides", params),
-        onRevise: runSlideRevision
+        onRevise: (aid, prompt, params) => runArtifactRevision(aid, prompt, params, "slides")
       }
     ),
-    renameTarget ? /* @__PURE__ */ jsx17("div", { className: "sb-modal-backdrop", onClick: () => setRenameTarget(null), children: /* @__PURE__ */ jsxs15("div", { className: "sb-modal", onClick: (e) => e.stopPropagation(), children: [
-      /* @__PURE__ */ jsxs15("div", { className: "sb-modal-head", children: [
-        /* @__PURE__ */ jsxs15("span", { children: [
+    /* @__PURE__ */ jsx18(
+      StudioCustomizeModal,
+      {
+        open: Boolean(customModalKind),
+        kind: customModalKind,
+        sources,
+        capabilities,
+        initialFocus: focusPrompt,
+        initialDefaults: {
+          template,
+          style: audioStyle,
+          targetMinutes: DURATION_MINUTES[audioDuration] || 5,
+          depth,
+          count,
+          language,
+          includeImages
+        },
+        onClose: () => setCustomModalKind(""),
+        onGenerate: (k, params) => runGenerator(k, params)
+      }
+    ),
+    renameTarget ? /* @__PURE__ */ jsx18("div", { className: "sb-modal-backdrop", onClick: () => setRenameTarget(null), children: /* @__PURE__ */ jsxs16("div", { className: "sb-modal", onClick: (e) => e.stopPropagation(), children: [
+      /* @__PURE__ */ jsxs16("div", { className: "sb-modal-head", children: [
+        /* @__PURE__ */ jsxs16("span", { children: [
           "Rename ",
           KIND_META[renameTarget.kind]?.label || "Artifact"
         ] }),
-        /* @__PURE__ */ jsx17("button", { type: "button", className: "sb-btn sb-btn-ghost sb-btn-icon", onClick: () => setRenameTarget(null), children: /* @__PURE__ */ jsx17(Icon, { name: "X", size: 14 }) })
+        /* @__PURE__ */ jsx18("button", { type: "button", className: "sb-btn sb-btn-ghost sb-btn-icon", onClick: () => setRenameTarget(null), children: /* @__PURE__ */ jsx18(Icon, { name: "X", size: 14 }) })
       ] }),
-      /* @__PURE__ */ jsx17("div", { className: "sb-modal-body", children: /* @__PURE__ */ jsx17(
+      /* @__PURE__ */ jsx18("div", { className: "sb-modal-body", children: /* @__PURE__ */ jsx18(
         "input",
         {
           className: "sb-input",
@@ -11475,61 +12868,61 @@ function StudioPanel({
           autoFocus: true
         }
       ) }),
-      /* @__PURE__ */ jsxs15("div", { className: "sb-modal-foot", children: [
-        /* @__PURE__ */ jsx17("button", { type: "button", className: "sb-btn", onClick: () => setRenameTarget(null), children: "Cancel" }),
-        /* @__PURE__ */ jsx17("button", { type: "button", className: "sb-btn sb-btn-primary", onClick: submitRename, children: "Save" })
+      /* @__PURE__ */ jsxs16("div", { className: "sb-modal-foot", children: [
+        /* @__PURE__ */ jsx18("button", { type: "button", className: "sb-btn", onClick: () => setRenameTarget(null), children: "Cancel" }),
+        /* @__PURE__ */ jsx18("button", { type: "button", className: "sb-btn sb-btn-primary", onClick: submitRename, children: "Save" })
       ] })
     ] }) }) : null,
-    inspectTarget ? /* @__PURE__ */ jsx17("div", { className: "sb-modal-backdrop", onClick: () => setInspectTarget(null), children: /* @__PURE__ */ jsxs15("div", { className: "sb-modal", onClick: (e) => e.stopPropagation(), children: [
-      /* @__PURE__ */ jsxs15("div", { className: "sb-modal-head", children: [
-        /* @__PURE__ */ jsx17("span", { children: "Prompt & Sources" }),
-        /* @__PURE__ */ jsx17("button", { type: "button", className: "sb-btn sb-btn-ghost sb-btn-icon", onClick: () => setInspectTarget(null), children: /* @__PURE__ */ jsx17(Icon, { name: "X", size: 14 }) })
+    inspectTarget ? /* @__PURE__ */ jsx18("div", { className: "sb-modal-backdrop", onClick: () => setInspectTarget(null), children: /* @__PURE__ */ jsxs16("div", { className: "sb-modal", onClick: (e) => e.stopPropagation(), children: [
+      /* @__PURE__ */ jsxs16("div", { className: "sb-modal-head", children: [
+        /* @__PURE__ */ jsx18("span", { children: "Prompt & Sources" }),
+        /* @__PURE__ */ jsx18("button", { type: "button", className: "sb-btn sb-btn-ghost sb-btn-icon", onClick: () => setInspectTarget(null), children: /* @__PURE__ */ jsx18(Icon, { name: "X", size: 14 }) })
       ] }),
-      /* @__PURE__ */ jsxs15("div", { className: "sb-modal-body", style: { gap: 12 }, children: [
-        /* @__PURE__ */ jsxs15("div", { children: [
-          /* @__PURE__ */ jsx17("div", { className: "sb-label", style: { marginBottom: 4 }, children: "Title" }),
-          /* @__PURE__ */ jsx17("div", { style: { fontSize: 13.5, fontWeight: 650, color: "var(--ui-text-primary)" }, children: inspectTarget.title })
+      /* @__PURE__ */ jsxs16("div", { className: "sb-modal-body", style: { gap: 12 }, children: [
+        /* @__PURE__ */ jsxs16("div", { children: [
+          /* @__PURE__ */ jsx18("div", { className: "sb-label", style: { marginBottom: 4 }, children: "Title" }),
+          /* @__PURE__ */ jsx18("div", { style: { fontSize: 13.5, fontWeight: 650, color: "var(--ui-text-primary)" }, children: inspectTarget.title })
         ] }),
-        /* @__PURE__ */ jsxs15("div", { children: [
-          /* @__PURE__ */ jsx17("div", { className: "sb-label", style: { marginBottom: 4 }, children: "Prompt / Instructions" }),
-          /* @__PURE__ */ jsx17("div", { className: "sb-quote-box", style: { fontSize: 12 }, children: inspectTarget.params?.instructions || inspectTarget.params?.focus || "Default notebook synthesis" })
+        /* @__PURE__ */ jsxs16("div", { children: [
+          /* @__PURE__ */ jsx18("div", { className: "sb-label", style: { marginBottom: 4 }, children: "Prompt / Instructions" }),
+          /* @__PURE__ */ jsx18("div", { className: "sb-quote-box", style: { fontSize: 12 }, children: inspectTarget.params?.instructions || inspectTarget.params?.focus || "Default notebook synthesis" })
         ] }),
-        /* @__PURE__ */ jsxs15("div", { style: { display: "flex", flexWrap: "wrap", gap: 6 }, children: [
-          inspectTarget.params?.deck_format ? /* @__PURE__ */ jsxs15("span", { className: "sb-kind-tag", children: [
+        /* @__PURE__ */ jsxs16("div", { style: { display: "flex", flexWrap: "wrap", gap: 6 }, children: [
+          inspectTarget.params?.deck_format ? /* @__PURE__ */ jsxs16("span", { className: "sb-kind-tag", children: [
             "Format: ",
             inspectTarget.params.deck_format
           ] }) : null,
-          inspectTarget.params?.deck_purpose ? /* @__PURE__ */ jsxs15("span", { className: "sb-kind-tag", children: [
+          inspectTarget.params?.deck_purpose ? /* @__PURE__ */ jsxs16("span", { className: "sb-kind-tag", children: [
             "Style: ",
             inspectTarget.params.deck_purpose
           ] }) : null,
-          inspectTarget.params?.language ? /* @__PURE__ */ jsxs15("span", { className: "sb-kind-tag", children: [
+          inspectTarget.params?.language ? /* @__PURE__ */ jsxs16("span", { className: "sb-kind-tag", children: [
             "Lang: ",
             inspectTarget.params.language
           ] }) : null,
-          inspectTarget.params?.include_images ? /* @__PURE__ */ jsxs15("span", { className: "sb-kind-tag", children: [
+          inspectTarget.params?.include_images ? /* @__PURE__ */ jsxs16("span", { className: "sb-kind-tag", children: [
             "ImageGen: ",
             inspectTarget.params.image_mode || "on"
-          ] }) : /* @__PURE__ */ jsx17("span", { className: "sb-kind-tag", children: "Native Vector Slides" })
+          ] }) : /* @__PURE__ */ jsx18("span", { className: "sb-kind-tag", children: "Native Vector Slides" })
         ] }),
-        /* @__PURE__ */ jsxs15("div", { children: [
-          /* @__PURE__ */ jsxs15("div", { className: "sb-label", style: { marginBottom: 6 }, children: [
+        /* @__PURE__ */ jsxs16("div", { children: [
+          /* @__PURE__ */ jsxs16("div", { className: "sb-label", style: { marginBottom: 6 }, children: [
             "Included Sources (",
             sourceNamesForArtifact(inspectTarget).length,
             ")"
           ] }),
-          /* @__PURE__ */ jsx17("div", { style: { display: "flex", flexDirection: "column", gap: 5 }, children: sourceNamesForArtifact(inspectTarget).map((name, i) => /* @__PURE__ */ jsx17("div", { className: "sb-ledger-row", style: { padding: "6px 9px", fontSize: 12 }, children: name }, i)) })
+          /* @__PURE__ */ jsx18("div", { style: { display: "flex", flexDirection: "column", gap: 5 }, children: sourceNamesForArtifact(inspectTarget).map((name, i) => /* @__PURE__ */ jsx18("div", { className: "sb-ledger-row", style: { padding: "6px 9px", fontSize: 12 }, children: name }, i)) })
         ] })
       ] }),
-      /* @__PURE__ */ jsx17("div", { className: "sb-modal-foot", children: /* @__PURE__ */ jsx17("button", { type: "button", className: "sb-btn sb-btn-primary", onClick: () => setInspectTarget(null), children: "Done" }) })
+      /* @__PURE__ */ jsx18("div", { className: "sb-modal-foot", children: /* @__PURE__ */ jsx18("button", { type: "button", className: "sb-btn sb-btn-primary", onClick: () => setInspectTarget(null), children: "Done" }) })
     ] }) }) : null
   ] });
 }
 
 // desktop-src/components/BrandMark.jsx
-import { jsx as jsx18, jsxs as jsxs16 } from "react/jsx-runtime";
+import { jsx as jsx19, jsxs as jsxs17 } from "react/jsx-runtime";
 function BrandMark({ size = 16, accent = "var(--ui-accent, #3b82f6)", className = "", style }) {
-  return /* @__PURE__ */ jsxs16(
+  return /* @__PURE__ */ jsxs17(
     "svg",
     {
       xmlns: "http://www.w3.org/2000/svg",
@@ -11540,61 +12933,64 @@ function BrandMark({ size = 16, accent = "var(--ui-accent, #3b82f6)", className 
       style: { display: "block", flexShrink: 0, ...style },
       "aria-hidden": "true",
       children: [
-        /* @__PURE__ */ jsx18("polygon", { points: "59,10 74,10 74,34 66.5,26.5 59,34", fill: accent }),
-        /* @__PURE__ */ jsx18("polygon", { points: "79.5,10 100,10 100,37.5 79.5,48.5", fill: "currentColor" }),
-        /* @__PURE__ */ jsx18("polygon", { points: "47,10 53.5,10 53.5,30.5 44.5,30.5 100,70.5 100,95 24,22", fill: "currentColor" }),
-        /* @__PURE__ */ jsx18("polygon", { points: "20,24.5 95.5,97.5 72.5,110 48,110 20,90 20,82.5 36.5,73.5 58,89 74.5,89 20,50", fill: "currentColor" })
+        /* @__PURE__ */ jsx19("polygon", { points: "59,10 74,10 74,34 66.5,26.5 59,34", fill: accent }),
+        /* @__PURE__ */ jsx19("polygon", { points: "79.5,10 100,10 100,37.5 79.5,48.5", fill: "currentColor" }),
+        /* @__PURE__ */ jsx19("polygon", { points: "47,10 53.5,10 53.5,30.5 44.5,30.5 100,70.5 100,95 24,22", fill: "currentColor" }),
+        /* @__PURE__ */ jsx19("polygon", { points: "20,24.5 95.5,97.5 72.5,110 48,110 20,90 20,82.5 36.5,73.5 58,89 74.5,89 20,50", fill: "currentColor" })
       ]
     }
   );
 }
 
 // desktop-src/SourceBookWorkspace.jsx
-import { Fragment as Fragment12, jsx as jsx19, jsxs as jsxs17 } from "react/jsx-runtime";
+import { Fragment as Fragment13, jsx as jsx20, jsxs as jsxs18 } from "react/jsx-runtime";
 function SourceBookWorkspace({ ctx, externalState }) {
   const profile = typeof sdk.useValue === "function" && sdk.host?.state?.profile ? sdk.useValue(sdk.host.state.profile) : "default";
   const connectionId = typeof sdk.useValue === "function" && sdk.host?.state?.connectionId ? sdk.useValue(sdk.host.state.connectionId) : "local";
   const epoch = typeof sdk.useGatewayActivationEpoch === "function" ? sdk.useGatewayActivationEpoch() : 0;
   const liveHostModel = typeof sdk.useValue === "function" && sdk.host?.state?.model ? sdk.useValue(sdk.host.state.model) : "";
-  const [notebooks, setNotebooks] = useState13([]);
-  const [nbId, setNbId] = useState13("");
-  const [notebook, setNotebook] = useState13(null);
-  const [sources, setSources] = useState13([]);
-  const [notes, setNotes] = useState13([]);
-  const [messages, setMessages] = useState13([]);
-  const [claims, setClaims] = useState13([]);
-  const [contradictions, setContradictions] = useState13(null);
-  const [coverage, setCoverage] = useState13(null);
-  const [artifacts, setArtifacts] = useState13([]);
-  const [modelsInfo, setModelsInfo] = useState13(null);
-  const [gatewayModelCatalog, setGatewayModelCatalog] = useState13([]);
-  const [capabilities, setCapabilities] = useState13(null);
-  const [centerTab, setCenterTab] = useState13("chat");
-  const [selectedArtifactId, setSelectedArtifactId] = useState13(null);
-  const [inspectorTarget, setInspectorTarget] = useState13(null);
-  const [leftCollapsed, setLeftCollapsed] = useState13(false);
-  const [rightCollapsed, setRightCollapsed] = useState13(false);
-  const [leftDrawerOpen, setLeftDrawerOpen] = useState13(false);
-  const [compactPane, setCompactPane] = useState13("workspace");
-  const [layoutTier, setLayoutTier] = useState13("standard");
-  const [nbMenuOpen, setNbMenuOpen] = useState13(false);
-  const [modelMenuOpen, setModelMenuOpen] = useState13(false);
-  const [modelSearch, setModelSearch] = useState13("");
-  const [showCustomModel, setShowCustomModel] = useState13(false);
-  const [customProvider, setCustomProvider] = useState13("");
-  const [customModel, setCustomModel] = useState13("");
-  const [createOpen, setCreateOpen] = useState13(false);
-  const [newTitle, setNewTitle] = useState13("");
-  const [searchOpen, setSearchOpen] = useState13(false);
-  const [searchScope, setSearchScope] = useState13("all");
-  const [searchQuery, setSearchQuery] = useState13("");
-  const [searchHits, setSearchHits] = useState13([]);
-  const [loading, setLoading] = useState13(true);
-  const [error, setError] = useState13("");
-  const [studioExpanded, setStudioExpanded] = useState13(false);
+  const [notebooks, setNotebooks] = useState14([]);
+  const [nbId, setNbId] = useState14("");
+  const [notebook, setNotebook] = useState14(null);
+  const [sources, setSources] = useState14([]);
+  const [notes, setNotes] = useState14([]);
+  const [messages, setMessages] = useState14([]);
+  const [claims, setClaims] = useState14([]);
+  const [contradictions, setContradictions] = useState14(null);
+  const [coverage, setCoverage] = useState14(null);
+  const [artifacts, setArtifacts] = useState14([]);
+  const [modelsInfo, setModelsInfo] = useState14(null);
+  const [gatewayModelCatalog, setGatewayModelCatalog] = useState14([]);
+  const [capabilities, setCapabilities] = useState14(null);
+  const [centerTab, setCenterTab] = useState14("chat");
+  const [selectedArtifactId, setSelectedArtifactId] = useState14(null);
+  const [inspectorTarget, setInspectorTarget] = useState14(null);
+  const [leftCollapsed, setLeftCollapsed] = useState14(false);
+  const [rightCollapsed, setRightCollapsed] = useState14(false);
+  const [leftDrawerOpen, setLeftDrawerOpen] = useState14(false);
+  const [compactPane, setCompactPane] = useState14("workspace");
+  const [layoutTier, setLayoutTier] = useState14("standard");
+  const [nbMenuOpen, setNbMenuOpen] = useState14(false);
+  const [modelMenuOpen, setModelMenuOpen] = useState14(false);
+  const [modelSearch, setModelSearch] = useState14("");
+  const [showCustomModel, setShowCustomModel] = useState14(false);
+  const [customProvider, setCustomProvider] = useState14("");
+  const [customModel, setCustomModel] = useState14("");
+  const [createOpen, setCreateOpen] = useState14(false);
+  const [newTitle, setNewTitle] = useState14("");
+  const [searchOpen, setSearchOpen] = useState14(false);
+  const [searchScope, setSearchScope] = useState14("all");
+  const [searchMode, setSearchMode] = useState14("hybrid");
+  const [searchQuery, setSearchQuery] = useState14("");
+  const [searchHits, setSearchHits] = useState14([]);
+  const [searchError, setSearchError] = useState14("");
+  const [chatDraft, setChatDraft] = useState14(null);
+  const [loading, setLoading] = useState14(true);
+  const [error, setError] = useState14("");
+  const [studioExpanded, setStudioExpanded] = useState14(false);
   const reqSeqRef = useRef10(0);
   const rootRef = useRef10(null);
-  useEffect11(() => {
+  useEffect13(() => {
     const el = rootRef.current;
     if (!el) return void 0;
     const resolveTier = (width) => {
@@ -11629,7 +13025,7 @@ function SourceBookWorkspace({ ctx, externalState }) {
     return void 0;
   }, [ctx]);
   const storageKey = `activeNotebook::${connectionId || "local"}::${profile || "default"}`;
-  const loadGatewayCatalog = useCallback(async () => {
+  const loadGatewayCatalog = useCallback2(async () => {
     if (typeof sdk.host?.request !== "function") return;
     try {
       const res = await sdk.host.request("model.options", {
@@ -11657,7 +13053,7 @@ function SourceBookWorkspace({ ctx, externalState }) {
     } catch {
     }
   }, []);
-  const loadNotebookData = useCallback(async (targetNb) => {
+  const loadNotebookData = useCallback2(async (targetNb) => {
     if (!targetNb) {
       setNotebook(null);
       setSources([]);
@@ -11698,7 +13094,7 @@ function SourceBookWorkspace({ ctx, externalState }) {
       if (seq === reqSeqRef.current) setError(err.message || "Could not load notebook data.");
     }
   }, [externalState]);
-  const loadNotebooks = useCallback(async (preferredId) => {
+  const loadNotebooks = useCallback2(async (preferredId) => {
     const startScope = currentScopeKey();
     const startEpoch = currentEpoch();
     setLoading(true);
@@ -11730,12 +13126,12 @@ function SourceBookWorkspace({ ctx, externalState }) {
       setLoading(false);
     }
   }, [ctx, storageKey, loadNotebookData, loadGatewayCatalog]);
-  useEffect11(() => {
+  useEffect13(() => {
     setSelectedArtifactId(null);
     setInspectorTarget(null);
     loadNotebooks();
   }, [profile, connectionId, epoch, loadNotebooks]);
-  useEffect11(() => {
+  useEffect13(() => {
     if (!ctx?.onEvent) return void 0;
     return ctx.onEvent("plugin.sourcebook.notebook.changed", (ev) => {
       const target = ev?.payload?.nb || ev?.nb;
@@ -11744,7 +13140,7 @@ function SourceBookWorkspace({ ctx, externalState }) {
       }
     });
   }, [ctx, nbId, loadNotebookData]);
-  useEffect11(() => {
+  useEffect13(() => {
     if (!ctx?.addEventListener) return void 0;
     return ctx.addEventListener(window, "keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -11760,7 +13156,7 @@ function SourceBookWorkspace({ ctx, externalState }) {
       }
     });
   }, [ctx]);
-  useEffect11(() => {
+  useEffect13(() => {
     const pending = externalState?.get?.()?.pendingJump;
     if (pending && pending.nb) {
       externalState.set({ ...externalState.get(), pendingJump: null });
@@ -11816,20 +13212,61 @@ function SourceBookWorkspace({ ctx, externalState }) {
       setError(err.message || "Could not delete notebook.");
     }
   }
-  async function runCrossSearch(q, scopeOverride) {
+  async function runCrossSearch(q, scopeOverride, modeOverride) {
     const scope = scopeOverride || searchScope;
+    const mode = modeOverride || searchMode;
     setSearchQuery(q);
+    setSearchError("");
     if (!q.trim()) {
       setSearchHits([]);
       return;
     }
     try {
-      const qs = new URLSearchParams({ q: q.trim() });
+      const qs = new URLSearchParams({
+        q: q.trim(),
+        mode,
+        limit: "40"
+      });
+      if (mode === "regex") qs.set("regex", "true");
       if (scope === "current" && nbId) qs.set("nb", nbId);
       const hits = await api(`/search?${qs.toString()}`);
       setSearchHits(Array.isArray(hits) ? hits : []);
-    } catch {
+    } catch (err) {
       setSearchHits([]);
+      setSearchError(err.message || "Search failed.");
+    }
+  }
+  function openSearchModal(prefill = "") {
+    const seed = String(prefill || "");
+    setSearchQuery(seed);
+    setSearchError("");
+    setSearchOpen(true);
+    if (nbId && seed.trim()) {
+      setSearchScope("current");
+      runCrossSearch(seed, "current", searchMode);
+    } else if (seed.trim()) {
+      runCrossSearch(seed, searchScope, searchMode);
+    } else {
+      setSearchHits([]);
+    }
+  }
+  function handleAskFromStudio({ text, mode = "deep_find", sourceIds = null, autoSend = false }) {
+    setStudioExpanded(false);
+    setCenterTab("chat");
+    if (isCompact) setCompactPane("workspace");
+    setChatDraft({ text, mode, sourceIds, autoSend, ts: Date.now() });
+  }
+  async function handleSaveStudioNote({ title = "", markdown = "", citations = [] }) {
+    if (!nbId || !String(markdown || "").trim()) return;
+    try {
+      await api(`/notebooks/${encodeURIComponent(nbId)}/notes`, {
+        method: "POST",
+        body: { title: title || "Mind Map Branch", markdown, from_chat: true, citations }
+      });
+      sdk.host?.notify?.({ kind: "success", title: "SourceBook", message: "Saved branch to Notes." });
+      await loadNotebookData(nbId);
+    } catch (err) {
+      setError(err.message || "Could not save note.");
     }
   }
   async function handleSaveMemory({ title = "", content = "", citations = [], targetNb = nbId }) {
@@ -11957,15 +13394,15 @@ Cited chunk: \`${chunk.id}\``,
       else if (rightCollapsed) setRightCollapsed(false);
     }
   }
-  return /* @__PURE__ */ jsxs17("div", { ref: rootRef, className: "sb-root", "data-layout": layoutTier, style: { position: "relative" }, children: [
-    /* @__PURE__ */ jsx19(Styles, {}),
-    /* @__PURE__ */ jsxs17("header", { className: "sb-topbar", children: [
-      /* @__PURE__ */ jsxs17("div", { className: "sb-topbar-left", children: [
-        /* @__PURE__ */ jsxs17("div", { className: "sb-brand", children: [
-          /* @__PURE__ */ jsx19("span", { className: "sb-brand-mark", children: /* @__PURE__ */ jsx19(BrandMark, { size: 15 }) }),
-          /* @__PURE__ */ jsx19("span", { className: "sb-brand-text", children: "SourceBook" })
+  return /* @__PURE__ */ jsxs18("div", { ref: rootRef, className: "sb-root", "data-layout": layoutTier, style: { position: "relative" }, children: [
+    /* @__PURE__ */ jsx20(Styles, {}),
+    /* @__PURE__ */ jsxs18("header", { className: "sb-topbar", children: [
+      /* @__PURE__ */ jsxs18("div", { className: "sb-topbar-left", children: [
+        /* @__PURE__ */ jsxs18("div", { className: "sb-brand", children: [
+          /* @__PURE__ */ jsx20("span", { className: "sb-brand-mark", children: /* @__PURE__ */ jsx20(BrandMark, { size: 15 }) }),
+          /* @__PURE__ */ jsx20("span", { className: "sb-brand-text", children: "SourceBook" })
         ] }),
-        !isCompact ? /* @__PURE__ */ jsxs17(
+        !isCompact ? /* @__PURE__ */ jsxs18(
           "button",
           {
             type: "button",
@@ -11978,13 +13415,13 @@ Cited chunk: \`${chunk.id}\``,
               else setLeftCollapsed((v) => !v);
             },
             children: [
-              /* @__PURE__ */ jsx19(Icon, { name: "PanelLeft", size: 14 }),
-              isSplit ? /* @__PURE__ */ jsx19("span", { className: "sb-num", style: { fontSize: 11 }, children: sources.length }) : null
+              /* @__PURE__ */ jsx20(Icon, { name: "PanelLeft", size: 14 }),
+              isSplit ? /* @__PURE__ */ jsx20("span", { className: "sb-num", style: { fontSize: 11 }, children: sources.length }) : null
             ]
           }
         ) : null,
-        /* @__PURE__ */ jsxs17("div", { style: { position: "relative", minWidth: 0 }, children: [
-          /* @__PURE__ */ jsxs17(
+        /* @__PURE__ */ jsxs18("div", { style: { position: "relative", minWidth: 0 }, children: [
+          /* @__PURE__ */ jsxs18(
             "button",
             {
               type: "button",
@@ -11995,13 +13432,13 @@ Cited chunk: \`${chunk.id}\``,
               },
               "aria-expanded": nbMenuOpen,
               children: [
-                /* @__PURE__ */ jsx19("span", { className: "sb-nb-select-label", children: notebook?.title || (loading ? "Loading..." : "Select notebook") }),
-                /* @__PURE__ */ jsx19(Icon, { name: "ChevronDown", size: 13 })
+                /* @__PURE__ */ jsx20("span", { className: "sb-nb-select-label", children: notebook?.title || (loading ? "Loading..." : "Select notebook") }),
+                /* @__PURE__ */ jsx20(Icon, { name: "ChevronDown", size: 13 })
               ]
             }
           ),
-          nbMenuOpen ? /* @__PURE__ */ jsxs17("div", { className: "sb-model-menu", style: { left: 0, right: "auto" }, children: [
-            notebooks.map((nb) => /* @__PURE__ */ jsxs17(
+          nbMenuOpen ? /* @__PURE__ */ jsxs18("div", { className: "sb-model-menu", style: { left: 0, right: "auto" }, children: [
+            notebooks.map((nb) => /* @__PURE__ */ jsxs18(
               "div",
               {
                 style: {
@@ -12016,16 +13453,16 @@ Cited chunk: \`${chunk.id}\``,
                 },
                 onClick: () => selectNotebook(nb.id),
                 children: [
-                  /* @__PURE__ */ jsxs17("div", { style: { minWidth: 0 }, children: [
-                    /* @__PURE__ */ jsx19("div", { className: "sb-src-title", children: nb.title }),
-                    /* @__PURE__ */ jsxs17("div", { style: { fontSize: 11, color: "var(--ui-text-tertiary)" }, children: [
-                      /* @__PURE__ */ jsx19("span", { className: "sb-num", children: nb.source_count || 0 }),
+                  /* @__PURE__ */ jsxs18("div", { style: { minWidth: 0 }, children: [
+                    /* @__PURE__ */ jsx20("div", { className: "sb-src-title", children: nb.title }),
+                    /* @__PURE__ */ jsxs18("div", { style: { fontSize: 11, color: "var(--ui-text-tertiary)" }, children: [
+                      /* @__PURE__ */ jsx20("span", { className: "sb-num", children: nb.source_count || 0 }),
                       " sources | ",
-                      /* @__PURE__ */ jsx19("span", { className: "sb-num", children: nb.artifact_count || 0 }),
+                      /* @__PURE__ */ jsx20("span", { className: "sb-num", children: nb.artifact_count || 0 }),
                       " artifacts"
                     ] })
                   ] }),
-                  notebooks.length > 1 ? /* @__PURE__ */ jsx19(
+                  notebooks.length > 1 ? /* @__PURE__ */ jsx20(
                     "button",
                     {
                       type: "button",
@@ -12035,14 +13472,14 @@ Cited chunk: \`${chunk.id}\``,
                         e.stopPropagation();
                         handleDeleteNotebook(nb.id);
                       },
-                      children: /* @__PURE__ */ jsx19(Icon, { name: "Trash2", size: 12 })
+                      children: /* @__PURE__ */ jsx20(Icon, { name: "Trash2", size: 12 })
                     }
                   ) : null
                 ]
               },
               nb.id
             )),
-            /* @__PURE__ */ jsx19("div", { style: { borderTop: "1px solid var(--ui-stroke-tertiary)", marginTop: 4, paddingTop: 4 }, children: /* @__PURE__ */ jsxs17(
+            /* @__PURE__ */ jsx20("div", { style: { borderTop: "1px solid var(--ui-stroke-tertiary)", marginTop: 4, paddingTop: 4 }, children: /* @__PURE__ */ jsxs18(
               "button",
               {
                 type: "button",
@@ -12053,26 +13490,26 @@ Cited chunk: \`${chunk.id}\``,
                   setCreateOpen(true);
                 },
                 children: [
-                  /* @__PURE__ */ jsx19(Icon, { name: "Plus", size: 13 }),
+                  /* @__PURE__ */ jsx20(Icon, { name: "Plus", size: 13 }),
                   " New notebook"
                 ]
               }
             ) })
           ] }) : null
         ] }),
-        /* @__PURE__ */ jsxs17("button", { type: "button", className: "sb-btn sb-top-new-btn", onClick: () => setCreateOpen(true), title: "Create new notebook", children: [
-          /* @__PURE__ */ jsx19(Icon, { name: "Plus", size: 13 }),
+        /* @__PURE__ */ jsxs18("button", { type: "button", className: "sb-btn sb-top-new-btn", onClick: () => setCreateOpen(true), title: "Create new notebook", children: [
+          /* @__PURE__ */ jsx20(Icon, { name: "Plus", size: 13 }),
           " ",
-          /* @__PURE__ */ jsx19("span", { className: "sb-top-label", children: "New" })
+          /* @__PURE__ */ jsx20("span", { className: "sb-top-label", children: "New" })
         ] })
       ] }),
-      /* @__PURE__ */ jsxs17("div", { className: "sb-topbar-right", children: [
-        notebook ? /* @__PURE__ */ jsxs17(Fragment12, { children: [
-          hasNativeCatalogMenu && nativeModelController ? /* @__PURE__ */ jsxs17(NativeDropdownMenu, { open: modelMenuOpen, onOpenChange: (open) => {
+      /* @__PURE__ */ jsxs18("div", { className: "sb-topbar-right", children: [
+        notebook ? /* @__PURE__ */ jsxs18(Fragment13, { children: [
+          hasNativeCatalogMenu && nativeModelController ? /* @__PURE__ */ jsxs18(NativeDropdownMenu, { open: modelMenuOpen, onOpenChange: (open) => {
             setNbMenuOpen(false);
             setModelMenuOpen(open);
           }, children: [
-            /* @__PURE__ */ jsx19(NativeDropdownMenuTrigger, { asChild: true, children: /* @__PURE__ */ jsxs17(
+            /* @__PURE__ */ jsx20(NativeDropdownMenuTrigger, { asChild: true, children: /* @__PURE__ */ jsxs18(
               "button",
               {
                 type: "button",
@@ -12080,36 +13517,36 @@ Cited chunk: \`${chunk.id}\``,
                 "data-active": Boolean(notebook.model),
                 title: `Model: ${activeModelLabel} (click to switch across authenticated Hermes providers)`,
                 children: [
-                  /* @__PURE__ */ jsx19(Icon, { name: "Cpu", size: 12 }),
-                  /* @__PURE__ */ jsx19("span", { className: "sb-model-trigger-label", children: activeModelLabel }),
-                  /* @__PURE__ */ jsx19(Icon, { name: "ChevronDown", size: 11 })
+                  /* @__PURE__ */ jsx20(Icon, { name: "Cpu", size: 12 }),
+                  /* @__PURE__ */ jsx20("span", { className: "sb-model-trigger-label", children: activeModelLabel }),
+                  /* @__PURE__ */ jsx20(Icon, { name: "ChevronDown", size: 11 })
                 ]
               }
             ) }),
-            /* @__PURE__ */ jsxs17(NativeDropdownMenuContent, { align: "end", style: { width: "min(320px, calc(100vw - 24px))", padding: 0 }, children: [
-              NativeDropdownMenuItem ? /* @__PURE__ */ jsx19("div", { style: { padding: "4px 4px 0" }, children: /* @__PURE__ */ jsx19(
+            /* @__PURE__ */ jsxs18(NativeDropdownMenuContent, { align: "end", style: { width: "min(320px, calc(100vw - 24px))", padding: 0 }, children: [
+              NativeDropdownMenuItem ? /* @__PURE__ */ jsx20("div", { style: { padding: "4px 4px 0" }, children: /* @__PURE__ */ jsx20(
                 NativeDropdownMenuItem,
                 {
                   onSelect: async () => {
                     await patchNotebook({ provider: "", model: "" });
                     setModelMenuOpen(false);
                   },
-                  children: /* @__PURE__ */ jsxs17("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", gap: 8 }, children: [
-                    /* @__PURE__ */ jsx19("span", { style: { fontWeight: !notebook.model ? 650 : 500 }, children: "Auto (Active Hermes)" }),
-                    /* @__PURE__ */ jsx19("span", { className: "sb-mono", style: { fontSize: 10.5, opacity: 0.72, maxWidth: 136, overflow: "hidden", textOverflow: "ellipsis" }, children: defaultModelName || "default" })
+                  children: /* @__PURE__ */ jsxs18("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", gap: 8 }, children: [
+                    /* @__PURE__ */ jsx20("span", { style: { fontWeight: !notebook.model ? 650 : 500 }, children: "Auto (Active Hermes)" }),
+                    /* @__PURE__ */ jsx20("span", { className: "sb-mono", style: { fontSize: 10.5, opacity: 0.72, maxWidth: 136, overflow: "hidden", textOverflow: "ellipsis" }, children: defaultModelName || "default" })
                   ] })
                 }
               ) }) : null,
-              NativeDropdownMenuSeparator ? /* @__PURE__ */ jsx19(NativeDropdownMenuSeparator, {}) : null,
-              /* @__PURE__ */ jsx19(NativeModelMenuCloseContext.Provider, { value: () => setModelMenuOpen(false), children: /* @__PURE__ */ jsx19(NativeModelCatalogMenu, { controller: nativeModelController }) }),
-              modelsInfo && !modelsInfo.override_ready ? /* @__PURE__ */ jsxs17("div", { style: { padding: "6px 10px 8px", fontSize: 10.5, color: "var(--ui-text-tertiary)", borderTop: "1px solid var(--ui-stroke-tertiary)", lineHeight: 1.4 }, children: [
+              NativeDropdownMenuSeparator ? /* @__PURE__ */ jsx20(NativeDropdownMenuSeparator, {}) : null,
+              /* @__PURE__ */ jsx20(NativeModelMenuCloseContext.Provider, { value: () => setModelMenuOpen(false), children: /* @__PURE__ */ jsx20(NativeModelCatalogMenu, { controller: nativeModelController }) }),
+              modelsInfo && !modelsInfo.override_ready ? /* @__PURE__ */ jsxs18("div", { style: { padding: "6px 10px 8px", fontSize: 10.5, color: "var(--ui-text-tertiary)", borderTop: "1px solid var(--ui-stroke-tertiary)", lineHeight: 1.4 }, children: [
                 "Enable ",
-                /* @__PURE__ */ jsx19("span", { className: "sb-mono", children: "allow_model_override" }),
+                /* @__PURE__ */ jsx20("span", { className: "sb-mono", children: "allow_model_override" }),
                 " in Hermes config to pin overrides (see Settings)."
               ] }) : null
             ] })
-          ] }) : /* @__PURE__ */ jsxs17("div", { style: { position: "relative" }, children: [
-            /* @__PURE__ */ jsxs17(
+          ] }) : /* @__PURE__ */ jsxs18("div", { style: { position: "relative" }, children: [
+            /* @__PURE__ */ jsxs18(
               "button",
               {
                 type: "button",
@@ -12125,18 +13562,18 @@ Cited chunk: \`${chunk.id}\``,
                 },
                 title: `Model: ${activeModelLabel} (click to switch across authenticated Hermes providers)`,
                 children: [
-                  /* @__PURE__ */ jsx19(Icon, { name: "Cpu", size: 12 }),
-                  /* @__PURE__ */ jsx19("span", { className: "sb-model-trigger-label", children: activeModelLabel }),
-                  /* @__PURE__ */ jsx19(Icon, { name: "ChevronDown", size: 11 })
+                  /* @__PURE__ */ jsx20(Icon, { name: "Cpu", size: 12 }),
+                  /* @__PURE__ */ jsx20("span", { className: "sb-model-trigger-label", children: activeModelLabel }),
+                  /* @__PURE__ */ jsx20(Icon, { name: "ChevronDown", size: 11 })
                 ]
               }
             ),
-            modelMenuOpen ? /* @__PURE__ */ jsxs17("div", { className: "sb-model-menu", children: [
-              /* @__PURE__ */ jsxs17("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "4px 8px 2px" }, children: [
-                /* @__PURE__ */ jsx19("span", { style: { fontSize: 10.5, fontWeight: 650, color: "var(--ui-text-tertiary)", textTransform: "uppercase", letterSpacing: "0.04em" }, children: "Hermes Model Picker" }),
-                modelsInfo?.override_ready ? /* @__PURE__ */ jsx19("span", { className: "sb-verdict", "data-v": "supported", style: { fontSize: 10, padding: "1px 6px" }, children: "Any model ready" }) : null
+            modelMenuOpen ? /* @__PURE__ */ jsxs18("div", { className: "sb-model-menu", children: [
+              /* @__PURE__ */ jsxs18("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "4px 8px 2px" }, children: [
+                /* @__PURE__ */ jsx20("span", { style: { fontSize: 10.5, fontWeight: 650, color: "var(--ui-text-tertiary)", textTransform: "uppercase", letterSpacing: "0.04em" }, children: "Hermes Model Picker" }),
+                modelsInfo?.override_ready ? /* @__PURE__ */ jsx20("span", { className: "sb-verdict", "data-v": "supported", style: { fontSize: 10, padding: "1px 6px" }, children: "Any model ready" }) : null
               ] }),
-              /* @__PURE__ */ jsxs17(
+              /* @__PURE__ */ jsxs18(
                 "button",
                 {
                   type: "button",
@@ -12148,13 +13585,13 @@ Cited chunk: \`${chunk.id}\``,
                     setModelMenuOpen(false);
                   },
                   children: [
-                    /* @__PURE__ */ jsx19("span", { children: "Auto (Active Hermes)" }),
-                    /* @__PURE__ */ jsx19("span", { className: "sb-mono", style: { fontSize: 10.5, opacity: 0.72, maxWidth: 148, overflow: "hidden", textOverflow: "ellipsis" }, children: defaultModelName || "default" })
+                    /* @__PURE__ */ jsx20("span", { children: "Auto (Active Hermes)" }),
+                    /* @__PURE__ */ jsx20("span", { className: "sb-mono", style: { fontSize: 10.5, opacity: 0.72, maxWidth: 148, overflow: "hidden", textOverflow: "ellipsis" }, children: defaultModelName || "default" })
                   ]
                 }
               ),
-              mergedCatalog.length > 0 ? /* @__PURE__ */ jsxs17("div", { style: { padding: "4px 4px 2px", display: "flex", flexDirection: "column", gap: 4 }, children: [
-                /* @__PURE__ */ jsx19(
+              mergedCatalog.length > 0 ? /* @__PURE__ */ jsxs18("div", { style: { padding: "4px 4px 2px", display: "flex", flexDirection: "column", gap: 4 }, children: [
+                /* @__PURE__ */ jsx20(
                   "input",
                   {
                     className: "sb-input",
@@ -12164,8 +13601,8 @@ Cited chunk: \`${chunk.id}\``,
                     placeholder: `Search ${mergedCatalog.length} Hermes models...`
                   }
                 ),
-                /* @__PURE__ */ jsx19("div", { className: "sb-scroll", style: { maxHeight: "min(240px, 42vh)", display: "flex", flexDirection: "column", gap: 6, paddingRight: 2 }, children: groupedCatalog.map((grp) => /* @__PURE__ */ jsxs17("div", { style: { display: "flex", flexDirection: "column", gap: 2 }, children: [
-                  /* @__PURE__ */ jsxs17("div", { style: { fontSize: 10, fontWeight: 650, color: "var(--ui-text-tertiary)", textTransform: "uppercase", letterSpacing: "0.05em", padding: "2px 6px" }, children: [
+                /* @__PURE__ */ jsx20("div", { className: "sb-scroll", style: { maxHeight: "min(240px, 42vh)", display: "flex", flexDirection: "column", gap: 6, paddingRight: 2 }, children: groupedCatalog.map((grp) => /* @__PURE__ */ jsxs18("div", { style: { display: "flex", flexDirection: "column", gap: 2 }, children: [
+                  /* @__PURE__ */ jsxs18("div", { style: { fontSize: 10, fontWeight: 650, color: "var(--ui-text-tertiary)", textTransform: "uppercase", letterSpacing: "0.05em", padding: "2px 6px" }, children: [
                     grp.label,
                     " (",
                     grp.items.length,
@@ -12173,7 +13610,7 @@ Cited chunk: \`${chunk.id}\``,
                   ] }),
                   grp.items.slice(0, 24).map((opt) => {
                     const active = notebook.model === opt.model && (notebook.provider || "") === (opt.provider || "");
-                    return /* @__PURE__ */ jsxs17(
+                    return /* @__PURE__ */ jsxs18(
                       "button",
                       {
                         type: "button",
@@ -12185,8 +13622,8 @@ Cited chunk: \`${chunk.id}\``,
                           setModelMenuOpen(false);
                         },
                         children: [
-                          /* @__PURE__ */ jsx19("span", { className: "sb-src-title", style: { fontSize: 12 }, children: opt.model }),
-                          active ? /* @__PURE__ */ jsx19(Icon, { name: "Check", size: 12, style: { color: "var(--ui-accent)" } }) : null
+                          /* @__PURE__ */ jsx20("span", { className: "sb-src-title", style: { fontSize: 12 }, children: opt.model }),
+                          active ? /* @__PURE__ */ jsx20(Icon, { name: "Check", size: 12, style: { color: "var(--ui-accent)" } }) : null
                         ]
                       },
                       `${opt.provider}:${opt.model}`
@@ -12194,8 +13631,8 @@ Cited chunk: \`${chunk.id}\``,
                   })
                 ] }, grp.slug)) })
               ] }) : null,
-              /* @__PURE__ */ jsxs17("div", { style: { borderTop: "1px solid var(--ui-stroke-tertiary)", marginTop: 4, paddingTop: 4 }, children: [
-                /* @__PURE__ */ jsxs17(
+              /* @__PURE__ */ jsxs18("div", { style: { borderTop: "1px solid var(--ui-stroke-tertiary)", marginTop: 4, paddingTop: 4 }, children: [
+                /* @__PURE__ */ jsxs18(
                   "button",
                   {
                     type: "button",
@@ -12203,12 +13640,12 @@ Cited chunk: \`${chunk.id}\``,
                     style: { width: "100%", justifyContent: "space-between", fontSize: 11 },
                     onClick: () => setShowCustomModel((v) => !v),
                     children: [
-                      /* @__PURE__ */ jsx19("span", { children: "Custom provider / model ID" }),
-                      /* @__PURE__ */ jsx19(Icon, { name: showCustomModel ? "ChevronDown" : "ChevronRight", size: 11 })
+                      /* @__PURE__ */ jsx20("span", { children: "Custom provider / model ID" }),
+                      /* @__PURE__ */ jsx20(Icon, { name: showCustomModel ? "ChevronDown" : "ChevronRight", size: 11 })
                     ]
                   }
                 ),
-                showCustomModel ? /* @__PURE__ */ jsxs17(
+                showCustomModel ? /* @__PURE__ */ jsxs18(
                   "form",
                   {
                     style: { padding: "6px 4px 4px", display: "flex", flexDirection: "column", gap: 6 },
@@ -12218,7 +13655,7 @@ Cited chunk: \`${chunk.id}\``,
                       setModelMenuOpen(false);
                     },
                     children: [
-                      /* @__PURE__ */ jsx19(
+                      /* @__PURE__ */ jsx20(
                         "input",
                         {
                           className: "sb-input",
@@ -12227,7 +13664,7 @@ Cited chunk: \`${chunk.id}\``,
                           placeholder: "Provider (e.g. openrouter, ollama, anthropic)"
                         }
                       ),
-                      /* @__PURE__ */ jsx19(
+                      /* @__PURE__ */ jsx20(
                         "input",
                         {
                           className: "sb-input",
@@ -12236,19 +13673,19 @@ Cited chunk: \`${chunk.id}\``,
                           placeholder: "Model ID (e.g. claude-opus-5-5, qwen3:32b)"
                         }
                       ),
-                      /* @__PURE__ */ jsx19("button", { type: "submit", className: "sb-btn sb-btn-primary", disabled: !customModel.trim(), children: "Apply model" })
+                      /* @__PURE__ */ jsx20("button", { type: "submit", className: "sb-btn sb-btn-primary", disabled: !customModel.trim(), children: "Apply model" })
                     ]
                   }
                 ) : null,
-                modelsInfo && !modelsInfo.override_ready ? /* @__PURE__ */ jsxs17("div", { style: { padding: "4px 6px", fontSize: 10.5, color: "var(--ui-text-tertiary)", lineHeight: 1.4 }, children: [
+                modelsInfo && !modelsInfo.override_ready ? /* @__PURE__ */ jsxs18("div", { style: { padding: "4px 6px", fontSize: 10.5, color: "var(--ui-text-tertiary)", lineHeight: 1.4 }, children: [
                   "Enable ",
-                  /* @__PURE__ */ jsx19("span", { className: "sb-mono", children: "allow_model_override" }),
+                  /* @__PURE__ */ jsx20("span", { className: "sb-mono", children: "allow_model_override" }),
                   " in Hermes config to pin overrides (see Settings)."
                 ] }) : null
               ] })
             ] }) : null
           ] }),
-          /* @__PURE__ */ jsxs17(
+          /* @__PURE__ */ jsxs18(
             "button",
             {
               type: "button",
@@ -12259,16 +13696,16 @@ Cited chunk: \`${chunk.id}\``,
                 if (isCompact) setCompactPane("workspace");
               },
               children: [
-                /* @__PURE__ */ jsx19("span", { className: "sb-cov-label", children: "Coverage" }),
-                /* @__PURE__ */ jsx19("span", { className: "sb-cov-track", children: /* @__PURE__ */ jsx19("span", { className: "sb-cov-fill sb-dither-fill", style: { width: `${covPct}%` } }) }),
-                /* @__PURE__ */ jsxs17("span", { className: "sb-mono", style: { fontWeight: 600 }, children: [
+                /* @__PURE__ */ jsx20("span", { className: "sb-cov-label", children: "Coverage" }),
+                /* @__PURE__ */ jsx20("span", { className: "sb-cov-track", children: /* @__PURE__ */ jsx20("span", { className: "sb-cov-fill sb-dither-fill", style: { width: `${covPct}%` } }) }),
+                /* @__PURE__ */ jsxs18("span", { className: "sb-mono", style: { fontWeight: 600 }, children: [
                   covPct,
                   "%"
                 ] })
               ]
             }
           ),
-          /* @__PURE__ */ jsxs17(
+          /* @__PURE__ */ jsxs18(
             "button",
             {
               type: "button",
@@ -12277,32 +13714,28 @@ Cited chunk: \`${chunk.id}\``,
               onClick: () => patchNotebook({ strict: !notebook.strict }),
               title: "Strict grounding refuses any claim unsupported by active sources",
               children: [
-                /* @__PURE__ */ jsx19(Icon, { name: "Lock", size: 12 }),
+                /* @__PURE__ */ jsx20(Icon, { name: "Lock", size: 12 }),
                 " ",
-                /* @__PURE__ */ jsx19("span", { className: "sb-top-label", children: notebook.strict ? "Strict" : "Grounded" })
+                /* @__PURE__ */ jsx20("span", { className: "sb-top-label", children: notebook.strict ? "Strict" : "Grounded" })
               ]
             }
           )
         ] }) : null,
-        /* @__PURE__ */ jsxs17(
+        /* @__PURE__ */ jsxs18(
           "button",
           {
             type: "button",
             className: "sb-btn sb-top-search-btn",
-            onClick: () => {
-              setSearchQuery("");
-              setSearchHits([]);
-              setSearchOpen(true);
-            },
+            onClick: () => openSearchModal(""),
             title: "Search across all notebooks (Ctrl+K)",
             children: [
-              /* @__PURE__ */ jsx19(Icon, { name: "Search", size: 12 }),
+              /* @__PURE__ */ jsx20(Icon, { name: "Search", size: 12 }),
               " ",
-              /* @__PURE__ */ jsx19("span", { className: "sb-top-label", children: "Search" })
+              /* @__PURE__ */ jsx20("span", { className: "sb-top-label", children: "Search" })
             ]
           }
         ),
-        !isCompact && nbId ? /* @__PURE__ */ jsx19(
+        !isCompact && nbId ? /* @__PURE__ */ jsx20(
           "button",
           {
             type: "button",
@@ -12313,13 +13746,13 @@ Cited chunk: \`${chunk.id}\``,
               if (studioExpanded) setStudioExpanded(false);
               setRightCollapsed((v) => !v);
             },
-            children: /* @__PURE__ */ jsx19(Icon, { name: "PanelRight", size: 14 })
+            children: /* @__PURE__ */ jsx20(Icon, { name: "PanelRight", size: 14 })
           }
         ) : null
       ] })
     ] }),
-    nbId && isCompact ? /* @__PURE__ */ jsx19("nav", { className: "sb-compact-bar", "aria-label": "Workspace panes", children: /* @__PURE__ */ jsxs17("div", { className: "sb-seg sb-compact-tabs", role: "tablist", children: [
-      /* @__PURE__ */ jsxs17(
+    nbId && isCompact ? /* @__PURE__ */ jsx20("nav", { className: "sb-compact-bar", "aria-label": "Workspace panes", children: /* @__PURE__ */ jsxs18("div", { className: "sb-seg sb-compact-tabs", role: "tablist", children: [
+      /* @__PURE__ */ jsxs18(
         "button",
         {
           type: "button",
@@ -12329,13 +13762,13 @@ Cited chunk: \`${chunk.id}\``,
           "data-active": compactPane === "sources",
           onClick: () => setCompactPane("sources"),
           children: [
-            /* @__PURE__ */ jsx19(Icon, { name: "Library", size: 12 }),
+            /* @__PURE__ */ jsx20(Icon, { name: "Library", size: 12 }),
             " Sources ",
-            /* @__PURE__ */ jsx19("span", { className: "sb-num", style: { opacity: 0.72 }, children: sources.length })
+            /* @__PURE__ */ jsx20("span", { className: "sb-num", style: { opacity: 0.72 }, children: sources.length })
           ]
         }
       ),
-      /* @__PURE__ */ jsxs17(
+      /* @__PURE__ */ jsxs18(
         "button",
         {
           type: "button",
@@ -12345,12 +13778,12 @@ Cited chunk: \`${chunk.id}\``,
           "data-active": compactPane === "workspace",
           onClick: () => setCompactPane("workspace"),
           children: [
-            /* @__PURE__ */ jsx19(Icon, { name: "MessageSquare", size: 12 }),
+            /* @__PURE__ */ jsx20(Icon, { name: "MessageSquare", size: 12 }),
             " Workspace"
           ]
         }
       ),
-      /* @__PURE__ */ jsxs17(
+      /* @__PURE__ */ jsxs18(
         "button",
         {
           type: "button",
@@ -12360,19 +13793,19 @@ Cited chunk: \`${chunk.id}\``,
           "data-active": compactPane === "studio",
           onClick: () => setCompactPane("studio"),
           children: [
-            /* @__PURE__ */ jsx19(Icon, { name: "Sparkles", size: 12 }),
+            /* @__PURE__ */ jsx20(Icon, { name: "Sparkles", size: 12 }),
             " Studio ",
-            /* @__PURE__ */ jsx19("span", { className: "sb-num", style: { opacity: 0.72 }, children: artifacts.length })
+            /* @__PURE__ */ jsx20("span", { className: "sb-num", style: { opacity: 0.72 }, children: artifacts.length })
           ]
         }
       )
     ] }) }) : null,
-    error ? /* @__PURE__ */ jsxs17("div", { className: "sb-error-bar", role: "alert", children: [
-      /* @__PURE__ */ jsx19("span", { children: error }),
-      /* @__PURE__ */ jsx19("button", { type: "button", className: "sb-btn sb-btn-ghost sb-btn-icon", onClick: () => setError(""), children: /* @__PURE__ */ jsx19(Icon, { name: "X", size: 13 }) })
+    error ? /* @__PURE__ */ jsxs18("div", { className: "sb-error-bar", role: "alert", children: [
+      /* @__PURE__ */ jsx20("span", { children: error }),
+      /* @__PURE__ */ jsx20("button", { type: "button", className: "sb-btn sb-btn-ghost sb-btn-icon", onClick: () => setError(""), children: /* @__PURE__ */ jsx20(Icon, { name: "X", size: 13 }) })
     ] }) : null,
-    !loading && !nbId ? /* @__PURE__ */ jsxs17("div", { className: "sb-empty", style: { flex: 1, justifyContent: "center", position: "relative", overflow: "hidden" }, children: [
-      /* @__PURE__ */ jsx19(
+    !loading && !nbId ? /* @__PURE__ */ jsxs18("div", { className: "sb-empty", style: { flex: 1, justifyContent: "center", position: "relative", overflow: "hidden" }, children: [
+      /* @__PURE__ */ jsx20(
         DitherCanvas,
         {
           variant: "aurora",
@@ -12381,14 +13814,14 @@ Cited chunk: \`${chunk.id}\``,
           style: { position: "absolute", inset: "0 0 auto 0", width: "100%", height: 150, pointerEvents: "none" }
         }
       ),
-      /* @__PURE__ */ jsx19(BrandMark, { size: 38, style: { color: "var(--ui-text-primary)", position: "relative" } }),
-      /* @__PURE__ */ jsx19("div", { style: { fontSize: 16, fontWeight: 650, color: "var(--ui-text-primary)", position: "relative" }, children: "Create your first research notebook" }),
-      /* @__PURE__ */ jsx19("div", { style: { maxWidth: 440, fontSize: 13, position: "relative" }, children: "Collect PDFs, DOCX files, Markdown, CSV tables, YouTube videos, local folders, and web URLs in one workspace. Every answer cites exact passages and runs on any model configured in Hermes." }),
-      /* @__PURE__ */ jsxs17("button", { type: "button", className: "sb-btn sb-btn-primary", style: { position: "relative" }, onClick: () => setCreateOpen(true), children: [
-        /* @__PURE__ */ jsx19(Icon, { name: "Plus", size: 13 }),
+      /* @__PURE__ */ jsx20(BrandMark, { size: 38, style: { color: "var(--ui-text-primary)", position: "relative" } }),
+      /* @__PURE__ */ jsx20("div", { style: { fontSize: 16, fontWeight: 650, color: "var(--ui-text-primary)", position: "relative" }, children: "Create your first research notebook" }),
+      /* @__PURE__ */ jsx20("div", { style: { maxWidth: 440, fontSize: 13, position: "relative" }, children: "Collect PDFs, DOCX files, Markdown, CSV tables, YouTube videos, local folders, and web URLs in one workspace. Every answer cites exact passages and runs on any model configured in Hermes." }),
+      /* @__PURE__ */ jsxs18("button", { type: "button", className: "sb-btn sb-btn-primary", style: { position: "relative" }, onClick: () => setCreateOpen(true), children: [
+        /* @__PURE__ */ jsx20(Icon, { name: "Plus", size: 13 }),
         " New notebook"
       ] })
-    ] }) : /* @__PURE__ */ jsxs17(
+    ] }) : /* @__PURE__ */ jsxs18(
       "div",
       {
         className: "sb-workbench",
@@ -12399,8 +13832,8 @@ Cited chunk: \`${chunk.id}\``,
         "data-compact-pane": compactPane,
         "data-studio-expanded": !isCompact && studioExpanded,
         children: [
-          isSplit && leftDrawerOpen ? /* @__PURE__ */ jsx19("div", { className: "sb-drawer-backdrop", onClick: () => setLeftDrawerOpen(false), "aria-hidden": "true" }) : null,
-          /* @__PURE__ */ jsx19(
+          isSplit && leftDrawerOpen ? /* @__PURE__ */ jsx20("div", { className: "sb-drawer-backdrop", onClick: () => setLeftDrawerOpen(false), "aria-hidden": "true" }) : null,
+          /* @__PURE__ */ jsx20(
             SidebarSources,
             {
               ctx,
@@ -12419,7 +13852,7 @@ Cited chunk: \`${chunk.id}\``,
               onError: setError
             }
           ),
-          /* @__PURE__ */ jsx19(
+          /* @__PURE__ */ jsx20(
             ChatPanel,
             {
               ctx,
@@ -12430,6 +13863,9 @@ Cited chunk: \`${chunk.id}\``,
               contradictions,
               coverage,
               centerTab,
+              chatDraft,
+              onClearChatDraft: () => setChatDraft(null),
+              onOpenSearch: (prefill) => openSearchModal(prefill),
               onChangeCenterTab: setCenterTab,
               onPatchNotebook: patchNotebook,
               onOpenChunk: (cid) => setInspectorTarget({ sourceId: String(cid).split(":")[0], chunkId: cid }),
@@ -12439,7 +13875,7 @@ Cited chunk: \`${chunk.id}\``,
               onError: setError
             }
           ),
-          /* @__PURE__ */ jsx19(
+          /* @__PURE__ */ jsx20(
             StudioPanel,
             {
               ctx,
@@ -12453,6 +13889,8 @@ Cited chunk: \`${chunk.id}\``,
               onToggleExpand: isCompact ? void 0 : () => setStudioExpanded((v) => !v),
               onSelectArtifact: handleSelectArtifact,
               onOpenChunk: (cid) => setInspectorTarget({ sourceId: String(cid).split(":")[0], chunkId: cid }),
+              onAskChat: handleAskFromStudio,
+              onSaveNote: handleSaveStudioNote,
               onRefresh: () => loadNotebookData(nbId),
               onError: setError
             }
@@ -12460,7 +13898,7 @@ Cited chunk: \`${chunk.id}\``,
         ]
       }
     ),
-    /* @__PURE__ */ jsx19(
+    /* @__PURE__ */ jsx20(
       SourceInspector,
       {
         nbId,
@@ -12470,14 +13908,14 @@ Cited chunk: \`${chunk.id}\``,
         onSaveMemory: handleSaveMemory
       }
     ),
-    createOpen ? /* @__PURE__ */ jsx19("div", { className: "sb-modal-backdrop", onClick: () => setCreateOpen(false), children: /* @__PURE__ */ jsxs17("form", { className: "sb-modal", onClick: (e) => e.stopPropagation(), onSubmit: handleCreateNotebook, children: [
-      /* @__PURE__ */ jsxs17("div", { className: "sb-modal-head", children: [
-        /* @__PURE__ */ jsx19("span", { children: "New research notebook" }),
-        /* @__PURE__ */ jsx19("button", { type: "button", className: "sb-btn sb-btn-ghost sb-btn-icon", onClick: () => setCreateOpen(false), children: /* @__PURE__ */ jsx19(Icon, { name: "X", size: 14 }) })
+    createOpen ? /* @__PURE__ */ jsx20("div", { className: "sb-modal-backdrop", onClick: () => setCreateOpen(false), children: /* @__PURE__ */ jsxs18("form", { className: "sb-modal", onClick: (e) => e.stopPropagation(), onSubmit: handleCreateNotebook, children: [
+      /* @__PURE__ */ jsxs18("div", { className: "sb-modal-head", children: [
+        /* @__PURE__ */ jsx20("span", { children: "New research notebook" }),
+        /* @__PURE__ */ jsx20("button", { type: "button", className: "sb-btn sb-btn-ghost sb-btn-icon", onClick: () => setCreateOpen(false), children: /* @__PURE__ */ jsx20(Icon, { name: "X", size: 14 }) })
       ] }),
-      /* @__PURE__ */ jsx19("div", { className: "sb-modal-body", children: /* @__PURE__ */ jsxs17("label", { className: "sb-field", children: [
-        /* @__PURE__ */ jsx19("span", { className: "sb-label", children: "Notebook title" }),
-        /* @__PURE__ */ jsx19(
+      /* @__PURE__ */ jsx20("div", { className: "sb-modal-body", children: /* @__PURE__ */ jsxs18("label", { className: "sb-field", children: [
+        /* @__PURE__ */ jsx20("span", { className: "sb-label", children: "Notebook title" }),
+        /* @__PURE__ */ jsx20(
           "input",
           {
             className: "sb-input",
@@ -12489,17 +13927,17 @@ Cited chunk: \`${chunk.id}\``,
           }
         )
       ] }) }),
-      /* @__PURE__ */ jsxs17("div", { className: "sb-modal-foot", children: [
-        /* @__PURE__ */ jsx19("button", { type: "button", className: "sb-btn", onClick: () => setCreateOpen(false), children: "Cancel" }),
-        /* @__PURE__ */ jsx19("button", { type: "submit", className: "sb-btn sb-btn-primary", disabled: !newTitle.trim(), children: "Create" })
+      /* @__PURE__ */ jsxs18("div", { className: "sb-modal-foot", children: [
+        /* @__PURE__ */ jsx20("button", { type: "button", className: "sb-btn", onClick: () => setCreateOpen(false), children: "Cancel" }),
+        /* @__PURE__ */ jsx20("button", { type: "submit", className: "sb-btn sb-btn-primary", disabled: !newTitle.trim(), children: "Create" })
       ] })
     ] }) }) : null,
-    searchOpen ? /* @__PURE__ */ jsx19("div", { className: "sb-modal-backdrop", onClick: () => setSearchOpen(false), children: /* @__PURE__ */ jsxs17("div", { className: "sb-modal", style: { width: "min(620px, 94vw)" }, onClick: (e) => e.stopPropagation(), children: [
-      /* @__PURE__ */ jsxs17("div", { className: "sb-modal-head", style: { flexWrap: "wrap", gap: 8 }, children: [
-        /* @__PURE__ */ jsxs17("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", minWidth: 0 }, children: [
-          /* @__PURE__ */ jsx19("span", { children: "Cross-Notebook Search" }),
-          /* @__PURE__ */ jsxs17("div", { className: "sb-seg", children: [
-            /* @__PURE__ */ jsxs17(
+    searchOpen ? /* @__PURE__ */ jsx20("div", { className: "sb-modal-backdrop", onClick: () => setSearchOpen(false), children: /* @__PURE__ */ jsxs18("div", { className: "sb-modal", style: { width: "min(680px, 95vw)" }, onClick: (e) => e.stopPropagation(), children: [
+      /* @__PURE__ */ jsxs18("div", { className: "sb-modal-head", style: { flexWrap: "wrap", gap: 8 }, children: [
+        /* @__PURE__ */ jsxs18("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", minWidth: 0 }, children: [
+          /* @__PURE__ */ jsx20("span", { children: "Passage & Corpus Search" }),
+          /* @__PURE__ */ jsxs18("div", { className: "sb-seg", children: [
+            /* @__PURE__ */ jsxs18(
               "button",
               {
                 type: "button",
@@ -12507,7 +13945,7 @@ Cited chunk: \`${chunk.id}\``,
                 "data-active": searchScope === "all",
                 onClick: () => {
                   setSearchScope("all");
-                  runCrossSearch(searchQuery, "all");
+                  runCrossSearch(searchQuery, "all", searchMode);
                 },
                 children: [
                   "All (",
@@ -12516,7 +13954,7 @@ Cited chunk: \`${chunk.id}\``,
                 ]
               }
             ),
-            /* @__PURE__ */ jsx19(
+            /* @__PURE__ */ jsx20(
               "button",
               {
                 type: "button",
@@ -12525,28 +13963,85 @@ Cited chunk: \`${chunk.id}\``,
                 disabled: !nbId,
                 onClick: () => {
                   setSearchScope("current");
-                  runCrossSearch(searchQuery, "current");
+                  runCrossSearch(searchQuery, "current", searchMode);
                 },
                 children: "Current"
               }
             )
-          ] })
+          ] }),
+          /* @__PURE__ */ jsx20("div", { className: "sb-seg", children: [
+            { id: "hybrid", label: "Hybrid" },
+            { id: "exact", label: "Exact" },
+            { id: "regex", label: "Regex" }
+          ].map((m) => /* @__PURE__ */ jsx20(
+            "button",
+            {
+              type: "button",
+              className: "sb-seg-btn",
+              "data-active": searchMode === m.id,
+              onClick: () => {
+                setSearchMode(m.id);
+                runCrossSearch(searchQuery, searchScope, m.id);
+              },
+              children: m.label
+            },
+            m.id
+          )) })
         ] }),
-        /* @__PURE__ */ jsx19("button", { type: "button", className: "sb-btn sb-btn-ghost sb-btn-icon", onClick: () => setSearchOpen(false), children: /* @__PURE__ */ jsx19(Icon, { name: "X", size: 14 }) })
+        /* @__PURE__ */ jsx20("button", { type: "button", className: "sb-btn sb-btn-ghost sb-btn-icon", onClick: () => setSearchOpen(false), children: /* @__PURE__ */ jsx20(Icon, { name: "X", size: 14 }) })
       ] }),
-      /* @__PURE__ */ jsxs17("div", { className: "sb-modal-body sb-scroll", style: { maxHeight: "68vh" }, children: [
-        /* @__PURE__ */ jsx19(
-          "input",
-          {
-            className: "sb-input",
-            value: searchQuery,
-            onChange: (e) => runCrossSearch(e.target.value),
-            placeholder: searchScope === "all" ? "Hybrid semantic + BM25 search across every notebook..." : "Search passages inside this notebook...",
-            autoFocus: true
-          }
-        ),
-        searchHits.length === 0 && searchQuery.trim() ? /* @__PURE__ */ jsx19("div", { className: "sb-empty", children: "No matching passages found." }) : null,
-        searchHits.map((hit) => /* @__PURE__ */ jsxs17(
+      /* @__PURE__ */ jsxs18("div", { className: "sb-modal-body sb-scroll", style: { maxHeight: "68vh" }, children: [
+        /* @__PURE__ */ jsxs18("div", { style: { display: "flex", gap: 6, alignItems: "center" }, children: [
+          /* @__PURE__ */ jsx20(
+            "input",
+            {
+              className: "sb-input",
+              value: searchQuery,
+              onChange: (e) => runCrossSearch(e.target.value, searchScope, searchMode),
+              placeholder: searchMode === "regex" ? "Regular expression across passages (e.g. p99.*\\d+ms)..." : searchMode === "exact" ? "Exact literal phrase, symbol, or term..." : searchScope === "all" ? "Hybrid semantic + BM25 search across every notebook..." : "Search passages inside this notebook...",
+              autoFocus: true
+            }
+          ),
+          nbId && searchQuery.trim() ? /* @__PURE__ */ jsxs18(
+            "button",
+            {
+              type: "button",
+              className: "sb-btn sb-btn-primary",
+              style: { flexShrink: 0 },
+              onClick: () => {
+                const scoped = Array.from(
+                  new Set(
+                    searchHits.filter((h) => h.notebook_id === nbId).map((h) => h.source_id)
+                  )
+                );
+                setSearchOpen(false);
+                handleAskFromStudio({
+                  text: searchQuery.trim(),
+                  mode: "deep_find",
+                  sourceIds: scoped.length ? scoped : null,
+                  autoSend: true
+                });
+              },
+              title: "Ask SourceBook Chat to synthesize an answer from matching sources",
+              children: [
+                /* @__PURE__ */ jsx20(Icon, { name: "MessageSquare", size: 12 }),
+                " Ask Chat"
+              ]
+            }
+          ) : null
+        ] }),
+        searchError ? /* @__PURE__ */ jsx20("div", { style: { fontSize: 12, color: "var(--sb-bad)" }, children: searchError }) : null,
+        searchHits.length > 0 ? /* @__PURE__ */ jsxs18("div", { style: { fontSize: 11.5, color: "var(--ui-text-tertiary)" }, children: [
+          searchHits.length,
+          " matching passage",
+          searchHits.length === 1 ? "" : "s",
+          " across",
+          " ",
+          new Set(searchHits.map((h) => `${h.notebook_id}:${h.source_id}`)).size,
+          " source(s)"
+        ] }) : null,
+        searchHits.length === 0 && searchQuery.trim() && !searchError ? /* @__PURE__ */ jsx20("div", { className: "sb-empty", children: "No matching passages found." }) : null,
+        searchHits.map((hit) => /* @__PURE__ */ jsxs18(
           "div",
           {
             className: "sb-ledger-row",
@@ -12557,34 +14052,38 @@ Cited chunk: \`${chunk.id}\``,
               setInspectorTarget({ sourceId: hit.source_id, chunkId: hit.chunk_id, highlight: searchQuery.trim() });
             },
             children: [
-              /* @__PURE__ */ jsxs17("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 11.5 }, children: [
-                /* @__PURE__ */ jsxs17("div", { style: { display: "flex", alignItems: "center", gap: 6, minWidth: 0 }, children: [
-                  /* @__PURE__ */ jsxs17("strong", { className: "sb-src-title", children: [
+              /* @__PURE__ */ jsxs18("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontSize: 11.5 }, children: [
+                /* @__PURE__ */ jsxs18("div", { style: { display: "flex", alignItems: "center", gap: 6, minWidth: 0 }, children: [
+                  /* @__PURE__ */ jsxs18("strong", { className: "sb-src-title", children: [
                     hit.notebook_title,
                     " / ",
                     hit.source_title
                   ] }),
-                  hit.source_kind ? /* @__PURE__ */ jsx19("span", { className: "sb-kind-tag", children: hit.source_kind }) : null,
-                  hit.page > 1 ? /* @__PURE__ */ jsxs17("span", { className: "sb-kind-tag", children: [
+                  hit.source_kind ? /* @__PURE__ */ jsx20("span", { className: "sb-kind-tag", children: hit.source_kind }) : null,
+                  hit.page > 1 ? /* @__PURE__ */ jsxs18("span", { className: "sb-kind-tag", children: [
                     "p.",
                     hit.page
+                  ] }) : null,
+                  hit.match_count > 1 ? /* @__PURE__ */ jsxs18("span", { className: "sb-kind-tag", children: [
+                    hit.match_count,
+                    "x"
                   ] }) : null
                 ] }),
-                /* @__PURE__ */ jsxs17("div", { style: { display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }, onClick: (e) => e.stopPropagation(), children: [
-                  /* @__PURE__ */ jsx19("span", { className: "sb-mono", style: { color: "var(--ui-accent)", fontSize: 10.5 }, children: hit.chunk_id }),
-                  /* @__PURE__ */ jsx19(
+                /* @__PURE__ */ jsxs18("div", { style: { display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }, onClick: (e) => e.stopPropagation(), children: [
+                  /* @__PURE__ */ jsx20("span", { className: "sb-mono", style: { color: "var(--ui-accent)", fontSize: 10.5 }, children: hit.chunk_id }),
+                  /* @__PURE__ */ jsx20(
                     "button",
                     {
                       type: "button",
                       className: "sb-btn sb-btn-ghost sb-btn-icon",
                       title: "Save this passage to Hermes persistent memory",
                       onClick: () => handleSaveMemory({ title: hit.source_title, content: hit.snippet, citations: [hit.chunk_id], targetNb: hit.notebook_id }),
-                      children: /* @__PURE__ */ jsx19(Icon, { name: "Brain", size: 12 })
+                      children: /* @__PURE__ */ jsx20(Icon, { name: "Brain", size: 12 })
                     }
                   )
                 ] })
               ] }),
-              /* @__PURE__ */ jsx19("div", { style: { fontSize: 12, color: "var(--ui-text-secondary)", lineHeight: 1.48 }, children: hit.snippet })
+              /* @__PURE__ */ jsx20("div", { style: { fontSize: 12, color: "var(--ui-text-secondary)", lineHeight: 1.48 }, children: hit.snippet })
             ]
           },
           `${hit.notebook_id}-${hit.chunk_id}`
@@ -12595,13 +14094,13 @@ Cited chunk: \`${chunk.id}\``,
 }
 
 // desktop-src/SettingsPage.jsx
-import { useEffect as useEffect12, useState as useState14 } from "react";
-import { jsx as jsx20, jsxs as jsxs18 } from "react/jsx-runtime";
+import { useEffect as useEffect14, useState as useState15 } from "react";
+import { jsx as jsx21, jsxs as jsxs19 } from "react/jsx-runtime";
 function SettingsPage() {
-  const [caps, setCaps] = useState14(null);
-  const [modelsInfo, setModelsInfo] = useState14(null);
-  const [err, setErr] = useState14("");
-  useEffect12(() => {
+  const [caps, setCaps] = useState15(null);
+  const [modelsInfo, setModelsInfo] = useState15(null);
+  const [err, setErr] = useState15("");
+  useEffect14(() => {
     let alive = true;
     Promise.all([api("/capabilities"), api("/models").catch(() => null)]).then(([c, m]) => {
       if (!alive) return;
@@ -12632,37 +14131,37 @@ function SettingsPage() {
     "hermes config set plugins.entries.sourcebook.llm.allow_model_override true",
     "hermes config set plugins.entries.sourcebook.llm.allow_provider_override true"
   ]).join("\n");
-  return /* @__PURE__ */ jsxs18("div", { className: "sb-root", style: { height: "auto", overflow: "visible", background: "transparent" }, children: [
-    /* @__PURE__ */ jsx20(Styles, {}),
-    /* @__PURE__ */ jsxs18("div", { style: { display: "flex", flexDirection: "column", gap: 14, maxWidth: 760, width: "100%" }, children: [
-      /* @__PURE__ */ jsxs18("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }, children: [
-        /* @__PURE__ */ jsxs18("div", { style: { display: "flex", alignItems: "center", gap: 10, minWidth: 0, flex: "1 1 240px" }, children: [
-          /* @__PURE__ */ jsx20("span", { className: "sb-brand-mark", style: { width: 32, height: 32, borderRadius: 8, flexShrink: 0 }, children: /* @__PURE__ */ jsx20(BrandMark, { size: 20 }) }),
-          /* @__PURE__ */ jsxs18("div", { style: { minWidth: 0 }, children: [
-            /* @__PURE__ */ jsx20("div", { style: { fontWeight: 650, fontSize: 14 }, children: "SourceBook Research Notebooks" }),
-            /* @__PURE__ */ jsx20("div", { style: { fontSize: 12, color: "var(--ui-text-secondary)", marginTop: 2 }, children: "Universal Hermes model routing, hybrid search, Claim Ledger contradictions, and 8 Studio formats including Audio Overviews." })
+  return /* @__PURE__ */ jsxs19("div", { className: "sb-root", style: { height: "auto", overflow: "visible", background: "transparent" }, children: [
+    /* @__PURE__ */ jsx21(Styles, {}),
+    /* @__PURE__ */ jsxs19("div", { style: { display: "flex", flexDirection: "column", gap: 14, maxWidth: 760, width: "100%" }, children: [
+      /* @__PURE__ */ jsxs19("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }, children: [
+        /* @__PURE__ */ jsxs19("div", { style: { display: "flex", alignItems: "center", gap: 10, minWidth: 0, flex: "1 1 240px" }, children: [
+          /* @__PURE__ */ jsx21("span", { className: "sb-brand-mark", style: { width: 32, height: 32, borderRadius: 8, flexShrink: 0 }, children: /* @__PURE__ */ jsx21(BrandMark, { size: 20 }) }),
+          /* @__PURE__ */ jsxs19("div", { style: { minWidth: 0 }, children: [
+            /* @__PURE__ */ jsx21("div", { style: { fontWeight: 650, fontSize: 14 }, children: "SourceBook Research Notebooks" }),
+            /* @__PURE__ */ jsx21("div", { style: { fontSize: 12, color: "var(--ui-text-secondary)", marginTop: 2 }, children: "Universal Hermes model routing, hybrid search, Claim Ledger contradictions, and 8 Studio formats including Audio Overviews." })
           ] })
         ] }),
-        /* @__PURE__ */ jsxs18("button", { type: "button", className: "sb-btn sb-btn-primary", style: { flexShrink: 0 }, onClick: () => sdk.host?.navigate?.("/sourcebook"), children: [
-          /* @__PURE__ */ jsx20(BrandMark, { size: 13, accent: "rgba(255,255,255,0.72)" }),
+        /* @__PURE__ */ jsxs19("button", { type: "button", className: "sb-btn sb-btn-primary", style: { flexShrink: 0 }, onClick: () => sdk.host?.navigate?.("/sourcebook"), children: [
+          /* @__PURE__ */ jsx21(BrandMark, { size: 13, accent: "rgba(255,255,255,0.72)" }),
           " Open SourceBook"
         ] })
       ] }),
-      err ? /* @__PURE__ */ jsx20("div", { className: "sb-error-bar", style: { margin: 0 }, children: err }) : null,
-      /* @__PURE__ */ jsx20("div", { className: "sb-table-wrap", children: /* @__PURE__ */ jsxs18("table", { className: "sb-table", children: [
-        /* @__PURE__ */ jsx20("thead", { children: /* @__PURE__ */ jsxs18("tr", { children: [
-          /* @__PURE__ */ jsx20("th", { children: "Capability" }),
-          /* @__PURE__ */ jsx20("th", { children: "Status" })
+      err ? /* @__PURE__ */ jsx21("div", { className: "sb-error-bar", style: { margin: 0 }, children: err }) : null,
+      /* @__PURE__ */ jsx21("div", { className: "sb-table-wrap", children: /* @__PURE__ */ jsxs19("table", { className: "sb-table", children: [
+        /* @__PURE__ */ jsx21("thead", { children: /* @__PURE__ */ jsxs19("tr", { children: [
+          /* @__PURE__ */ jsx21("th", { children: "Capability" }),
+          /* @__PURE__ */ jsx21("th", { children: "Status" })
         ] }) }),
-        /* @__PURE__ */ jsx20("tbody", { children: rows.map(([label, status]) => /* @__PURE__ */ jsxs18("tr", { children: [
-          /* @__PURE__ */ jsx20("td", { style: { fontWeight: 550, minWidth: 130 }, children: label }),
-          /* @__PURE__ */ jsx20("td", { style: { color: "var(--ui-text-secondary)", overflowWrap: "anywhere" }, children: caps ? status : "Checking..." })
+        /* @__PURE__ */ jsx21("tbody", { children: rows.map(([label, status]) => /* @__PURE__ */ jsxs19("tr", { children: [
+          /* @__PURE__ */ jsx21("td", { style: { fontWeight: 550, minWidth: 130 }, children: label }),
+          /* @__PURE__ */ jsx21("td", { style: { color: "var(--ui-text-secondary)", overflowWrap: "anywhere" }, children: caps ? status : "Checking..." })
         ] }, label)) })
       ] }) }),
-      /* @__PURE__ */ jsxs18("div", { className: "sb-ledger-row", children: [
-        /* @__PURE__ */ jsxs18("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
-          /* @__PURE__ */ jsx20("strong", { style: { fontSize: 12 }, children: "Use any Hermes model per notebook" }),
-          /* @__PURE__ */ jsxs18(
+      /* @__PURE__ */ jsxs19("div", { className: "sb-ledger-row", children: [
+        /* @__PURE__ */ jsxs19("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
+          /* @__PURE__ */ jsx21("strong", { style: { fontSize: 12 }, children: "Use any Hermes model per notebook" }),
+          /* @__PURE__ */ jsxs19(
             "button",
             {
               type: "button",
@@ -12672,42 +14171,42 @@ function SettingsPage() {
                 sdk.host?.notify?.({ kind: "success", title: "SourceBook", message: "Copied Hermes config commands." });
               },
               children: [
-                /* @__PURE__ */ jsx20(Icon, { name: "Copy", size: 12 }),
+                /* @__PURE__ */ jsx21(Icon, { name: "Copy", size: 12 }),
                 " Copy commands"
               ]
             }
           )
         ] }),
-        /* @__PURE__ */ jsxs18("div", { style: { fontSize: 12, color: "var(--ui-text-secondary)" }, children: [
+        /* @__PURE__ */ jsxs19("div", { style: { fontSize: 12, color: "var(--ui-text-secondary)" }, children: [
           "SourceBook automatically works with your active Hermes model or auxiliary task slots (",
-          /* @__PURE__ */ jsx20("span", { className: "sb-mono", children: "sourcebook_chat" }),
+          /* @__PURE__ */ jsx21("span", { className: "sb-mono", children: "sourcebook_chat" }),
           ", ",
-          /* @__PURE__ */ jsx20("span", { className: "sb-mono", children: "sourcebook_studio" }),
+          /* @__PURE__ */ jsx21("span", { className: "sb-mono", children: "sourcebook_studio" }),
           ", ",
-          /* @__PURE__ */ jsx20("span", { className: "sb-mono", children: "sourcebook_audio" }),
+          /* @__PURE__ */ jsx21("span", { className: "sb-mono", children: "sourcebook_audio" }),
           ", ",
-          /* @__PURE__ */ jsx20("span", { className: "sb-mono", children: "sourcebook_ingest" }),
+          /* @__PURE__ */ jsx21("span", { className: "sb-mono", children: "sourcebook_ingest" }),
           "). To pick any provider or model per notebook directly inside SourceBook, run:"
         ] }),
-        /* @__PURE__ */ jsx20("pre", { className: "sb-mono sb-code-pre", style: { borderRadius: 7, border: "1px solid var(--ui-stroke-tertiary)", maxWidth: "100%" }, children: setupCmd })
+        /* @__PURE__ */ jsx21("pre", { className: "sb-mono sb-code-pre", style: { borderRadius: 7, border: "1px solid var(--ui-stroke-tertiary)", maxWidth: "100%" }, children: setupCmd })
       ] }),
-      /* @__PURE__ */ jsxs18("div", { className: "sb-ledger-row", children: [
-        /* @__PURE__ */ jsx20("strong", { style: { fontSize: 12 }, children: "Slash commands" }),
-        /* @__PURE__ */ jsxs18("div", { className: "sb-mono", style: { fontSize: 11.5, color: "var(--ui-text-secondary)", lineHeight: 1.7, overflowWrap: "anywhere" }, children: [
+      /* @__PURE__ */ jsxs19("div", { className: "sb-ledger-row", children: [
+        /* @__PURE__ */ jsx21("strong", { style: { fontSize: 12 }, children: "Slash commands" }),
+        /* @__PURE__ */ jsxs19("div", { className: "sb-mono", style: { fontSize: 11.5, color: "var(--ui-text-secondary)", lineHeight: 1.7, overflowWrap: "anywhere" }, children: [
           "/sourcebook list",
-          /* @__PURE__ */ jsx20("br", {}),
+          /* @__PURE__ */ jsx21("br", {}),
           "/sourcebook use <nb_id>",
-          /* @__PURE__ */ jsx20("br", {}),
+          /* @__PURE__ */ jsx21("br", {}),
           "/sourcebook model <nb_id> <provider/model|auto>",
-          /* @__PURE__ */ jsx20("br", {}),
+          /* @__PURE__ */ jsx21("br", {}),
           "/sourcebook sync <nb_id> <local_path>",
-          /* @__PURE__ */ jsx20("br", {}),
+          /* @__PURE__ */ jsx21("br", {}),
           "/sourcebook add <nb_id> <url or text>",
-          /* @__PURE__ */ jsx20("br", {}),
+          /* @__PURE__ */ jsx21("br", {}),
           "/sourcebook ask <nb_id> <question>",
-          /* @__PURE__ */ jsx20("br", {}),
+          /* @__PURE__ */ jsx21("br", {}),
           "/sourcebook make <nb_id> <kind> [focus]",
-          /* @__PURE__ */ jsx20("br", {}),
+          /* @__PURE__ */ jsx21("br", {}),
           "/sourcebook research <nb_id> <topic>"
         ] })
       ] })
@@ -12716,12 +14215,12 @@ function SettingsPage() {
 }
 
 // desktop-src/plugin.jsx
-import { jsx as jsx21, jsxs as jsxs19 } from "react/jsx-runtime";
+import { jsx as jsx22, jsxs as jsxs20 } from "react/jsx-runtime";
 var ROUTE = "/sourcebook";
 function StatusChip({ externalState }) {
   const state = typeof sdk.useValue === "function" && externalState ? sdk.useValue(externalState) : null;
   if (!state?.title) return null;
-  return /* @__PURE__ */ jsxs19(
+  return /* @__PURE__ */ jsxs20(
     "button",
     {
       type: "button",
@@ -12729,9 +14228,9 @@ function StatusChip({ externalState }) {
       onClick: () => sdk.host?.navigate?.(ROUTE),
       title: `Open SourceBook: ${state.title}`,
       children: [
-        /* @__PURE__ */ jsx21(BrandMark, { size: 13 }),
-        /* @__PURE__ */ jsx21("span", { children: state.title }),
-        state.dueCards > 0 ? /* @__PURE__ */ jsxs19("span", { className: "sb-mono", children: [
+        /* @__PURE__ */ jsx22(BrandMark, { size: 13 }),
+        /* @__PURE__ */ jsx22("span", { children: state.title }),
+        state.dueCards > 0 ? /* @__PURE__ */ jsxs20("span", { className: "sb-mono", children: [
           "(",
           state.dueCards,
           " due)"
@@ -12743,7 +14242,7 @@ function StatusChip({ externalState }) {
 function CiteDirective({ props, externalState }) {
   const nb = props?.nb || "";
   const chunk = props?.chunk || "";
-  return /* @__PURE__ */ jsxs19(
+  return /* @__PURE__ */ jsxs20(
     "button",
     {
       type: "button",
@@ -12755,9 +14254,9 @@ function CiteDirective({ props, externalState }) {
         sdk.host?.navigate?.(ROUTE);
       },
       children: [
-        /* @__PURE__ */ jsx21(BrandMark, { size: 14 }),
-        /* @__PURE__ */ jsx21("span", { children: "SourceBook source" }),
-        chunk ? /* @__PURE__ */ jsx21("span", { className: "sb-mono", children: chunk }) : null
+        /* @__PURE__ */ jsx22(BrandMark, { size: 14 }),
+        /* @__PURE__ */ jsx22("span", { children: "SourceBook source" }),
+        chunk ? /* @__PURE__ */ jsx22("span", { className: "sb-mono", children: chunk }) : null
       ]
     }
   );
@@ -12773,7 +14272,7 @@ var plugin_default = {
       id: "page",
       area: sdk.ROUTES_AREA,
       data: { path: ROUTE },
-      render: () => /* @__PURE__ */ jsx21(SourceBookWorkspace, { ctx, externalState })
+      render: () => /* @__PURE__ */ jsx22(SourceBookWorkspace, { ctx, externalState })
     });
     ctx.register({
       id: "nav",
@@ -12796,7 +14295,7 @@ var plugin_default = {
       ctx.register({
         id: "status",
         area: sdk.STATUSBAR_AREAS.right,
-        render: () => /* @__PURE__ */ jsx21(StatusChip, { externalState })
+        render: () => /* @__PURE__ */ jsx22(StatusChip, { externalState })
       });
     }
     if (sdk.TRANSCRIPT_DIRECTIVE_AREA) {
@@ -12804,7 +14303,7 @@ var plugin_default = {
         id: "cite-directive",
         area: sdk.TRANSCRIPT_DIRECTIVE_AREA,
         data: { name: "cite" },
-        render: (props) => /* @__PURE__ */ jsx21(CiteDirective, { props, externalState })
+        render: (props) => /* @__PURE__ */ jsx22(CiteDirective, { props, externalState })
       });
     }
     if (typeof ctx.registerSettingsPage === "function") {
@@ -12812,7 +14311,7 @@ var plugin_default = {
         id: "sourcebook",
         title: "SourceBook",
         description: "Source-grounded research notebooks and Studio.",
-        render: () => /* @__PURE__ */ jsx21(SettingsPage, {})
+        render: () => /* @__PURE__ */ jsx22(SettingsPage, {})
       });
     }
   }

@@ -1908,6 +1908,8 @@ def update_artifact(
     params: Optional[dict[str, Any]] = None,
     source_ids: Optional[list[str]] = None,
     grounding: Optional[dict[str, Any]] = None,
+    citations: Optional[list[str]] = None,
+    audio_bytes: Optional[bytes] = None,
     media_files: Optional[dict[str, bytes]] = None,
 ) -> dict[str, Any]:
     adir = artifact_dir(nb, aid)
@@ -1932,6 +1934,11 @@ def update_artifact(
         art["source_hashes"] = source_hashes_map(nb, source_ids) if source_ids else {}
     if grounding is not None:
         art["grounding"] = grounding
+    if citations is not None:
+        art["citations"] = citations
+    if audio_bytes:
+        (adir / "audio.mp3").write_bytes(audio_bytes)
+        art["has_audio"] = True
     if media_files:
         mdir = adir / "media"
         mdir.mkdir(parents=True, exist_ok=True)

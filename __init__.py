@@ -607,8 +607,12 @@ def make(
     eff_model = model if model is not None else (nb_meta.get("model") or "")
     eff_source_ids = source_ids if source_ids is not None else params.get("source_ids")
     if progress:
-        progress(f"Gathering sources for {kind}...", 20)
-    packed, allowed, used_ids, _, _ = context_for(nb, params.get("instructions") or params.get("focus") or "key themes and facts", eff_source_ids)
+        progress(f"Gathering sources across notebook for {kind}...", 20)
+    packed, allowed, used_ids, _, _ = context_for_corpus(
+        nb,
+        params.get("instructions") or params.get("focus") or "key themes and facts",
+        eff_source_ids,
+    )
     spec, cites, grounding_info = studio.run(
         kind,
         packed,
@@ -700,8 +704,12 @@ def revise_artifact(
     eff_provider = provider if provider is not None else (nb_meta.get("provider") or "")
     eff_model = model if model is not None else (nb_meta.get("model") or "")
     if progress:
-        progress("Revising slide deck from sources...", 25)
-    packed, allowed, used_ids, _, _ = context_for(nb, revision_prompt or merged_params.get("focus") or existing.get("title") or "key themes", eff_source_ids)
+        progress(f"Revising {kind} from sources...", 25)
+    packed, allowed, used_ids, _, _ = context_for_corpus(
+        nb,
+        revision_prompt or merged_params.get("instructions") or merged_params.get("focus") or existing.get("title") or "key themes",
+        eff_source_ids,
+    )
     spec, cites, grounding_info = studio.run(
         kind,
         packed,
@@ -713,7 +721,16 @@ def revise_artifact(
         progress=progress,
     )
     media_files = grounding_info.pop("_media_files", None)
-    # Strip transient previous_spec from saved params so artifact.json stays compact
+    audio_bytes: Optional[bytes] = None
+    if kind == "audio" and not merged_params.get("skip_audio") and isinstance(spec.get("turns"), list):
+        if progress:
+            progress("Re-synthesizing 2-host podcast audio...", 80)
+        audio_bytes = audio.synthesize_dialogue_mp3(
+            spec["turns"],
+            language=str(merged_params.get("language") or "English"),
+            ctx=ctx,
+            progress=progress,
+        )
     merged_params.pop("previous_spec", None)
     store.record_chunk_hits(nb, cites, surface="studio")
     updated = store.update_artifact(
@@ -723,6 +740,8 @@ def revise_artifact(
         params=merged_params,
         source_ids=used_ids,
         grounding=grounding_info,
+        citations=cites,
+        audio_bytes=audio_bytes,
         media_files=media_files,
     )
     runtime.broadcast_event("notebook.changed", {"nb": nb, "what": "artifacts"})
@@ -1268,9 +1287,13 @@ def register(ctx: Any) -> None:
                         "enum": ["report", "audio", "mindmap", "flashcards", "quiz", "table", "infographic", "slides"],
                     },
                     "focus": {"type": "string", "description": "Topic or instructions to focus on"},
-                    "template": {"type": "string", "description": "Optional report template (briefing, study_guide, faq, timeline, blog, exec_memo)"},
+                    "template": {"type": "string", "description": "Optional report template (briefing, study_guide, deep_dossier, literature_review, technical_audit, faq, timeline, blog, exec_memo)"},
                     "style": {"type": "string", "description": "Optional Audio Overview style (deep_dive, debate, brief, critique)"},
-                    "count": {"type": "integer", "description": "Optional card, question, turn, or slide count"},
+                    "duration": {"type": "string", "enum": ["short", "medium", "long", "deep"], "description": "Audio Overview duration preset"},
+                    "target_minutes": {"type": "integer", "minimum": 2, "maximum": 30, "description": "Target Audio Overview duration in minutes (2 to 30)"},
+                    "depth": {"type": "string", "enum": ["concise", "standard", "comprehensive"], "description": "Depth and thoroughness of generated artifact"},
+                    "difficulty": {"type": "string", "enum": ["mixed", "foundational", "applied", "expert"]},
+                    "count": {"type": "integer", "minimum": 3, "maximum": 50, "description": "Optional card, question, row, or slide count"},
                     "language": {"type": "string", "description": "Output language (default English)"},
                 },
                 "required": ["notebook", "kind"],
@@ -1280,7 +1303,11 @@ def register(ctx: Any) -> None:
             make(
                 args["notebook"],
                 args["kind"],
-                {k: args[k] for k in ("focus", "template", "style", "count", "language") if k in args and args[k] is not None},
+                {
+                    k: args[k]
+                    for k in ("focus", "template", "style", "duration", "target_minutes", "depth", "difficulty", "count", "language")
+                    if k in args and args[k] is not None
+                },
                 ctx=ctx,
             ),
             ensure_ascii=False,

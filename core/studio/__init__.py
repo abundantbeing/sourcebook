@@ -33,9 +33,10 @@ _BUILTINS = [
     StudioGenerator(
         kind="report",
         label="Study Guide",
-        description="Structured Markdown report (Briefing, Study Guide, FAQ, Timeline, Blog, Exec Memo) with inline citations.",
+        description="Structured Markdown report (Briefing, Study Guide, Deep Dossier, Literature Review, Technical Audit, FAQ, Timeline, Blog, Exec Memo) with inline citations.",
         instructions=(
-            "Write a thorough {template} report in Markdown using headings, concise prose, tables or code blocks when helpful, and bullet takeaways. "
+            "Write a thorough {template} report ({depth} depth) in Markdown using headings, concrete examples, comparative tables or code blocks when helpful, and takeaways. "
+            "If depth is 'comprehensive', examine nuances, trade-offs, edge cases, and open questions across all relevant sources. "
             "Cite every factual sentence inline with [[c:<chunk_id>]]."
         ),
         schema_file=None,
@@ -70,9 +71,9 @@ _BUILTINS = [
     StudioGenerator(
         kind="flashcards",
         label="Flashcards",
-        description="Spaced-repetition study deck (SM-2) with unique fronts, hints, and source citations.",
+        description="Spaced-repetition study deck (SM-2) with unique fronts, hints, difficulty levels, and source citations.",
         instructions=(
-            "Create {count} high-retention flashcards testing concrete facts, definitions, and relationships. "
+            "Create {count} high-retention flashcards at {difficulty} difficulty testing concrete facts, mechanisms, comparisons, and definitions. "
             "Every front must be unique and unambiguous; every card must include cites."
         ),
         schema_file="flashcards.json",
@@ -82,7 +83,7 @@ _BUILTINS = [
         label="Quiz",
         description="Mixed multiple-choice, true/false, and short-answer quiz with cited explanations.",
         instructions=(
-            "Create a {count}-question quiz mixing 'mcq', 'tf', and 'short' questions. "
+            "Create a {count}-question quiz at {difficulty} difficulty mixing 'mcq', 'tf', and 'short' questions. "
             "For 'mcq', provide 4 distinct options and set answer to the 0-based index or exact option text. "
             "Include clear cited explanations for every question."
         ),
@@ -91,9 +92,10 @@ _BUILTINS = [
     StudioGenerator(
         kind="table",
         label="Data Table",
-        description="Structured comparison matrix with typed sortable columns and per-row citations.",
+        description="Exhaustive cross-source comparison matrix with typed sortable columns and per-row citations.",
         instructions=(
-            "Build a comparison data table answering: {focus}. "
+            "Build a thorough comparison data table answering: {focus} ({depth} depth). "
+            "When multiple documents are active, cover evidence across all relevant sources (up to {count} rows if supported). "
             "Pick clean typed columns ('text'|'number'|'date'|'url'). Every row must populate cells and include cites."
         ),
         schema_file="table.json",
@@ -103,10 +105,10 @@ _BUILTINS = [
         label="Infographic",
         description="Multi-layout vector infographic (stat-grid, timeline, process, comparison, hub-spoke, pyramid).",
         instructions=(
-            "Design a crisp infographic layout specification. Pick the best layout from "
+            "Design a crisp, high-signal infographic layout specification ({depth} depth). Pick the best layout from "
             "stat-grid | timeline | process | comparison | hub-spoke | pyramid. "
-            "Keep headings short (<= 6 words) and bodies concise (1 to 2 sentences). Include value for key metrics or dates. "
-            "Every block must include cites."
+            "Create up to {count} blocks (at least 6). Keep headings clear (<= 7 words) and bodies rich and informative (2 to 3 sentences). "
+            "Include value for key metrics or dates. Every block must include cites."
         ),
         schema_file="infographic.json",
     ),
@@ -265,28 +267,44 @@ def _extractive_studio(
     params = p
     chunks = _parse_packed_chunks(context)
     facts = _extract_facts(chunks)
-    focus = str(p.get("focus") or "Key Findings").strip()
-    count = max(3, min(14, int(p.get("count") or 6)))
+    focus = str(p.get("instructions") or p.get("focus") or "Key Findings").strip()
+    revision_prompt = str(p.get("revision_prompt") or "").strip()
+    if revision_prompt:
+        rev_terms = [t.lower() for t in re.findall(r"[a-z0-9]{3,}", revision_prompt)]
+        if rev_terms:
+            facts = sorted(
+                facts,
+                key=lambda f: sum(1 for t in rev_terms if t in f"{f['heading']} {f['sentence']}".lower()),
+                reverse=True,
+            )
+    count = max(3, min(50, int(p.get("count") or 8)))
+    depth = str(p.get("depth") or "standard").lower()
     sources_grouped: dict[str, list[dict[str, Any]]] = {}
     for f in facts:
         sources_grouped.setdefault(f["source_title"], []).append(f)
 
     if kind == "report":
-        lines = [f"# {p.get('template', 'briefing').replace('_', ' ').title()}: {focus}", ""]
+        tpl = str(p.get("template") or "briefing")
+        is_deep = depth == "comprehensive" or tpl in ("deep_dossier", "literature_review", "technical_audit")
+        src_cap = 20 if is_deep else 10
+        item_cap = 8 if is_deep else 5
+        lines = [f"# {tpl.replace('_', ' ').title()}: {focus}", ""]
+        if revision_prompt:
+            lines.append(f"*Focused revision: {revision_prompt}*", "")
         if facts:
             lines.append("## Executive Summary")
-            for f in facts[:3]:
+            for f in facts[: (5 if is_deep else 3)]:
                 lines.append(f"{f['sentence']} [[c:{f['chunk_id']}]]")
             lines.append("")
-        for stitle, items in list(sources_grouped.items())[:5]:
+        for stitle, items in list(sources_grouped.items())[:src_cap]:
             lines.append(f"## {stitle}")
-            for f in items[:4]:
+            for f in items[:item_cap]:
                 lines.append(f"- {f['sentence']} [[c:{f['chunk_id']}]]")
             lines.append("")
         md = "\n".join(lines).strip()
         clean, cites, info = ground.validate(md, allowed_ids)
         info["mode"] = "extractive"
-        return {"title": f"{p.get('template', 'briefing').replace('_', ' ').title()}: {focus[:56]}", "markdown": clean}, cites, info
+        return {"title": f"{tpl.replace('_', ' ').title()}: {focus[:56]}", "markdown": clean}, cites, info
 
     if kind == "audio":
         style = str(p.get("style") or "deep_dive")
@@ -436,12 +454,12 @@ def _extractive_studio(
         spec = {"deck": f"Flashcards: {focus[:48]}", "cards": cards}
     elif kind == "quiz":
         questions = []
-        # Interleave sources round-robin so quizzes test across the full corpus
         ordered_q: list[dict[str, Any]] = []
         q_buckets = [list(items) for items in sources_grouped.values()]
-        while any(q_buckets) and len(ordered_q) < min(count, 8):
+        q_target = max(3, min(36, count))
+        while any(q_buckets) and len(ordered_q) < q_target:
             for b in q_buckets:
-                if b and len(ordered_q) < min(count, 8):
+                if b and len(ordered_q) < q_target:
                     ordered_q.append(b.pop(0))
         for idx, f in enumerate(ordered_q):
             clean_src = re.sub(r"\.(md|markdown|txt|pdf|docx|csv|json)$", "", f["source_title"], flags=re.IGNORECASE)
@@ -483,18 +501,17 @@ def _extractive_studio(
                 )
         spec = {"title": f"Quiz: {focus[:48]}", "questions": questions}
     elif kind == "table":
-        # Interleave sources round-robin and surface quantified findings near the top so
-        # multi-source evidence matrices immediately highlight diversity and hard numbers.
+        row_cap = max(12, min(36, max(count, len(sources_grouped) * 2)))
         ordered_facts: list[dict[str, Any]] = []
         buckets = [list(items) for items in sources_grouped.values()]
         for b in buckets:
             b.sort(key=lambda item: (0 if item["metric"] else 1))
-        while any(buckets) and len(ordered_facts) < 12:
+        while any(buckets) and len(ordered_facts) < row_cap:
             for b in buckets:
-                if b and len(ordered_facts) < 12:
+                if b and len(ordered_facts) < row_cap:
                     ordered_facts.append(b.pop(0))
         rows = []
-        for idx, f in enumerate(ordered_facts[:10]):
+        for idx, f in enumerate(ordered_facts[:row_cap]):
             rows.append(
                 {
                     "id": f"r_{idx + 1}",
@@ -502,7 +519,7 @@ def _extractive_studio(
                         "source": f["source_title"],
                         "section": f["heading"],
                         "metric": f["metric"] or "Qualitative",
-                        "finding": _clip(f["sentence"], 220),
+                        "finding": _clip(f["sentence"], 320),
                     },
                     "cites": [f["chunk_id"]],
                 }
@@ -529,7 +546,8 @@ def _extractive_studio(
             return (1, -float(m2.group(1)) if m2 else 0.0)
 
         metric_facts = sorted([f for f in facts if f["metric"]], key=_metric_rank)
-        chosen = (metric_facts + [f for f in facts if f not in metric_facts])[:6]
+        info_cap = max(6, min(12, count))
+        chosen = (metric_facts + [f for f in facts if f not in metric_facts])[:info_cap]
         layout = "stat-grid" if len(metric_facts) >= 2 else "process"
         distinct_sources = len({f["source_title"] for f in chosen if f.get("source_title")}) or len(sources_grouped)
         blocks = []
@@ -538,9 +556,9 @@ def _extractive_studio(
                 {
                     "id": f"b_{idx + 1}",
                     "kind": "metric" if f["metric"] else "insight",
-                    "heading": " ".join(f["heading"].split()[:6]) or f"Highlight {idx + 1}",
+                    "heading": " ".join(f["heading"].split()[:7]) or f"Highlight {idx + 1}",
                     "value": f["metric"] or "",
-                    "body": _clip(f["sentence"], 210),
+                    "body": _clip(f["sentence"], 320),
                     "cites": [f["chunk_id"]],
                 }
             )
@@ -897,6 +915,20 @@ def outline_slides(
     return {"outline": spec, "citations": cites, "grounding": info}
 
 
+def _build_universal_revision_note(kind: str, p: dict[str, Any]) -> str:
+    rev = str(p.get("revision_prompt") or "").strip()
+    prev = p.get("previous_spec")
+    parts: list[str] = []
+    if p.get("instructions") and kind != "slides":
+        parts.append(f"USER STEERING INSTRUCTIONS: {str(p['instructions']).strip()}")
+    if rev and kind != "slides":
+        parts.append(f"REVISION REQUEST: {rev}")
+        if isinstance(prev, dict) and prev:
+            compact = json.dumps(prev, ensure_ascii=False)[:10000]
+            parts.append(f"PREVIOUS ARTIFACT SPEC (preserve strong sections and refine/expand per request):\n{compact}")
+    return ("\n\n" + "\n".join(parts)) if parts else ""
+
+
 def run(
     kind: str,
     context: str,
@@ -915,6 +947,7 @@ def run(
         "style": "deep_dive",
         "count": 8,
         "depth": "standard",
+        "difficulty": "mixed",
         "focus": "the most important ideas",
         "audience": "general",
         "length": "standard",
@@ -942,7 +975,8 @@ def run(
             progress(f"Synthesizing {gen.label.lower()} locally...", 65)
         return _extractive_studio(kind, context, allowed_ids, p, ctx=ctx, progress=progress)
 
-    instructions = (gen.instructions + SHARED_RULES).format(**p)
+    rev_block = _build_universal_revision_note(kind, p)
+    instructions = (gen.instructions + SHARED_RULES).format(**p) + rev_block
     aux_task = "sourcebook_audio" if kind == "audio" else "sourcebook_studio"
 
     if gen.schema_file is None and gen.schema is None:

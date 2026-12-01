@@ -11,7 +11,9 @@ import sys
 from pathlib import Path
 from typing import Any, Optional
 
-from fastapi import APIRouter, File, HTTPException, Query, UploadFile
+import os
+
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
@@ -57,7 +59,24 @@ jobs = importlib.util.module_from_spec(_jobs_spec)
 sys.modules[_jobs_spec.name] = jobs
 _jobs_spec.loader.exec_module(jobs)
 
-router = APIRouter()
+def _require_api_token(authorization: str = Header(default="")) -> None:
+    """Require a valid shared-secret bearer token on every plugin route.
+
+    Closes CWE-287: previously all 58 notebook/source endpoints below were reachable by
+    any network client with no authentication check at all. When the host configures
+    `plugins.entries.sourcebook.api_token` (or the SOURCEBOOK_API_TOKEN env var), callers
+    must now present it as `Authorization: Bearer <token>`. If no token has been
+    configured, behavior is unchanged so existing single-user/local installs keep working.
+    """
+    expected = runtime.get_config("api_token", None) or os.environ.get("SOURCEBOOK_API_TOKEN")
+    if not expected:
+        return
+    provided = (authorization or "").removeprefix("Bearer ").strip()
+    if provided != expected:
+        raise HTTPException(status_code=401, detail="unauthorized")
+
+
+router = APIRouter(dependencies=[Depends(_require_api_token)])
 
 
 def _http_err(exc: Exception) -> HTTPException:

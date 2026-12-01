@@ -320,7 +320,7 @@ def test_extractive_studio_all_eight_kinds_audio_followup_and_exports(isolated_d
 def test_register_matches_plugin_yaml_and_pre_llm_call(isolated_data_dir: Path) -> None:
     sourcebook = _load_sourcebook_pkg()
     manifest = yaml.safe_load((REPO_ROOT / "plugin.yaml").read_text(encoding="utf-8"))
-    assert manifest["version"] == "0.1.0"
+    assert manifest["version"] == "0.1.1"
 
     class FakeCtx:
         def __init__(self) -> None:
@@ -386,7 +386,7 @@ def test_dashboard_plugin_api_routes(isolated_data_dir: Path) -> None:
 
     ping = client.get("/api/plugins/sourcebook/ping").json()
     assert ping["ok"] is True
-    assert ping["version"] == "0.1.0"
+    assert ping["version"] == "0.1.1"
     assert "active" in client.get("/api/plugins/sourcebook/models").json()
 
     nb = client.post("/api/plugins/sourcebook/notebooks", json={"title": "API Test"}).json()

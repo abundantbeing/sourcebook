@@ -945,7 +945,7 @@ def plan_research_queries(
                 "type": "array",
                 "items": {"type": "string"},
                 "minItems": 2,
-                "maxItems": 6,
+                "maxItems": 8,
             }
         },
         "required": ["queries"],
@@ -982,12 +982,18 @@ def plan_research_queries(
         return fallback
 
 
+_SHORT_TOPIC_STOPWORDS = frozenset({
+    "an", "as", "at", "be", "by", "do", "go", "he", "if", "in", "is", "it",
+    "me", "my", "no", "of", "on", "or", "so", "to", "up", "us", "vs", "we",
+})
+
+
 def _extract_topic_terms(text: str) -> set[str]:
     terms = {m.group(0).lower() for m in store._NON_CJK_TOKEN_RE.finditer(text or "")}
     terms.update(store._cjk_tokens(text or "", include_unigrams=False))
     if not terms:
         terms.update(store._cjk_tokens(text or "", include_unigrams=True))
-    return terms - store._STOPWORDS
+    return terms - store._STOPWORDS - _SHORT_TOPIC_STOPWORDS
 
 
 def _term_overlap_ok(topic_terms: set[str], item: dict[str, str]) -> bool:
@@ -1024,7 +1030,9 @@ def deep_research_ingest(
         progress(f"Planning {num_queries} complementary research queries...", 10)
     queries = plan_research_queries(clean_topic, num_queries=num_queries, provider=provider, model=model, ctx=ctx)
 
-    existing_origins = {str(s.get("origin") or "").strip().rstrip("/").lower() for s in store.list_sources(nb)}
+    existing_sources = store.list_sources(nb)
+    existing_origins = {str(s.get("origin") or "").strip().rstrip("/").lower() for s in existing_sources}
+    known_source_ids = {s["id"] for s in existing_sources}
     topic_terms = _extract_topic_terms(clean_topic)
     candidates: dict[str, dict[str, Any]] = {}
     discovery_errors: list[str] = []
@@ -1093,11 +1101,17 @@ def deep_research_ingest(
             progress(f"Ingesting source {len(ingested) + 1}/{target_sources}: {item.get('domain') or item['url'][:48]}...", pct)
         try:
             src = ingest_url(nb, item["url"], title=item.get("title") or None, ctx=ctx)
+            is_existing = src["id"] in known_source_ids
             if int(src.get("word_count") or 0) < MIN_RESEARCH_WORDS:
-                store.delete_source(nb, src["id"])
+                if not is_existing:
+                    store.delete_source(nb, src["id"])
                 errors.append(f"{item.get('domain') or item['url']}: too thin ({src.get('word_count', 0)} words)")
                 skipped.append(item["url"])
                 continue
+            if is_existing:
+                skipped.append(item["url"])
+                continue
+            known_source_ids.add(src["id"])
             ingested.append({
                 "id": src["id"],
                 "title": src["title"],

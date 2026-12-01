@@ -695,3 +695,198 @@ def test_desktop_bundle_passes_syntax_and_house_lint() -> None:
     assert r1.returncode == 0, r1.stderr
     r2 = subprocess.run(["node", str(REPO_ROOT / "tests" / "lint_desktop.mjs")], capture_output=True, text=True, check=False)
     assert r2.returncode == 0, r2.stdout + r2.stderr
+
+
+def test_45_doc_exact_regex_and_deep_find_lookup(isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sourcebook = _load_sourcebook_pkg()
+    monkeypatch.setenv("SOURCEBOOK_CONTEXT_BUDGET_CHARS", "12000")
+
+    nb = sourcebook.store.create_notebook("45 Doc Corpus")
+    filler = "General distributed consensus, replicated state machines, and storage compaction notes. " * 22
+    src_ids: list[str] = []
+    for idx in range(45):
+        body = f"# Document {idx:02d}\n\n{filler}\n"
+        if idx == 36:
+            body += "\n## Special Calibration\n\nThe zx9-calibration-token settles at 42.7ms under peak fanout.\n"
+        if idx in (11, 40):
+            body += "\n## Failover\n\nCanary failover window must stay under 180 seconds.\n"
+        s = sourcebook.store.add_source(nb["id"], f"doc_{idx:02d}.md", body, kind="markdown")
+        src_ids.append(s["id"])
+
+    exact_res = sourcebook.store.find_passages(nb["id"], "zx9-calibration-token", mode="exact")
+    assert exact_res["sources_scanned"] == 45
+    assert exact_res["sources_matched"] == 1
+    assert exact_res["hits"][0]["source_id"] == src_ids[36]
+
+    regex_res = sourcebook.store.find_passages(nb["id"], r"42\.\d+ms", mode="regex")
+    assert regex_res["sources_matched"] == 1
+    assert regex_res["hits"][0]["source_id"] == src_ids[36]
+
+    missing_res = sourcebook.store.find_passages(nb["id"], "nonexistent-marker-999", mode="exact")
+    assert missing_res["total_hits"] == 0
+    assert missing_res["hits"] == []
+
+    outline = sourcebook.store.corpus_outline(nb["id"])
+    assert len(outline) == 45
+
+    deep_ans = sourcebook.ask(nb["id"], "Where does zx9-calibration-token appear?", mode="deep_find", extractive=True)
+    assert any(cid.startswith(src_ids[36]) for cid in deep_ans["citations"])
+    assert deep_ans["retrieval"]["sources_scanned"] == 45
+    assert deep_ans["retrieval"]["mode"] == "deep_find"
+
+    exact_ans = sourcebook.ask(nb["id"], "zx9-calibration-token", mode="exact", extractive=True)
+    assert any(cid.startswith(src_ids[36]) for cid in exact_ans["citations"])
+    assert exact_ans["retrieval"]["exact_hits"] >= 1
+
+    zero_ans = sourcebook.ask(nb["id"], "completely-absent-symbol-abc123", mode="exact", extractive=True)
+    assert zero_ans["citations"] == []
+    assert "No exact matches found" in zero_ans["answer"]
+
+
+def test_mindmap_depth_crosslinks_and_expand_node(isolated_data_dir: Path) -> None:
+    sourcebook = _load_sourcebook_pkg()
+    nb = sourcebook.store.create_notebook("MindMap Interactive")
+    sourcebook.store.add_source(
+        nb["id"],
+        "Storage.md",
+        (
+            "# Storage Engine\n\n"
+            "Write-ahead logging isolates readers and boosts throughput by 4x across concurrent queries.\n\n"
+            "## Checkpointing\n\n"
+            "Adaptive checkpointing avoids tail latency spikes and bounds recovery replay time to 120ms.\n\n"
+            "## Indexing\n\n"
+            "FTS5 Porter stemming pairs with hashed local vectors for hybrid semantic recall.\n"
+        ),
+        kind="markdown",
+    )
+    sourcebook.store.add_source(
+        nb["id"],
+        "Scheduler.md",
+        (
+            "# Worker Scheduler\n\n"
+            "Work-stealing queues keep CPU utilization balanced and cut tail latency spikes during batch indexing.\n\n"
+            "## Backpressure\n\n"
+            "Bounded semaphore queues prevent memory exhaustion under heavy ingestion throughput.\n"
+        ),
+        kind="markdown",
+    )
+
+    art = sourcebook.make(nb["id"], "mindmap", {"depth": "comprehensive", "extractive": True})
+    spec = art["spec"]
+    assert spec["root"]["children"]
+    assert any(len(ch.get("summary") or "") > 40 for ch in spec["root"]["children"])
+    assert isinstance(spec.get("links"), list) and len(spec["links"]) >= 1
+
+    target_node_id = spec["root"]["children"][0]["id"]
+    before_kids = len(spec["root"]["children"][0].get("children") or [])
+    expanded = sourcebook.expand_mindmap_node(nb["id"], art["id"], target_node_id, prompt="tail latency spikes")
+    after_kids = len(expanded["spec"]["root"]["children"][0].get("children") or [])
+    assert after_kids > before_kids
+
+
+def test_audio_overview_custom_duration_and_unclipped_tts(isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sourcebook = _load_sourcebook_pkg()
+    nb = sourcebook.store.create_notebook("Long Podcast")
+    paragraphs = [
+        f"## Finding {i}\n\nBenchmark trial {i} demonstrated {10 + i}% throughput improvement with {20 + i}ms p95 latency across distributed replicas."
+        for i in range(1, 20)
+    ]
+    sourcebook.store.add_source(nb["id"], "Benchmarks.md", "# Trials\n\n" + "\n\n".join(paragraphs), kind="markdown")
+
+    short_art = sourcebook.make(nb["id"], "audio", {"target_minutes": 2, "extractive": True, "skip_audio": True})
+    long_art = sourcebook.make(nb["id"], "audio", {"target_minutes": 18, "extractive": True, "skip_audio": True})
+
+    assert short_art["spec"]["target_minutes"] == 2
+    assert long_art["spec"]["target_minutes"] == 18
+    assert len(short_art["spec"]["turns"]) <= 10
+    assert len(long_art["spec"]["turns"]) >= 40
+    assert len(long_art["spec"].get("chapters") or []) >= 2
+
+    calls: list[str] = []
+    monkeypatch.setattr(sourcebook.runtime, "_probe_tool", lambda name: name == "text_to_speech")
+
+    def fake_dispatch(tool_name: str, args: dict[str, Any], ctx: Any = None) -> None:
+        calls.append(args["text"])
+        Path(args["output_path"]).write_bytes(b"ID3" + (b"\x00" * 512))
+
+    monkeypatch.setattr(sourcebook.runtime, "dispatch_tool", fake_dispatch)
+    turns = [{"speaker": "Alex" if i % 2 == 0 else "Maya", "text": f"Turn {i} spoken sentence."} for i in range(22)]
+    audio_bytes, engine = sourcebook.audio.synthesize_dialogue_with_engine(turns)
+    assert engine == "hermes_tts"
+    assert audio_bytes is not None and len(audio_bytes) > 512
+    assert len(calls) == 22
+
+
+def test_universal_studio_revise_and_v011_api_routes(isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    sourcebook = _load_sourcebook_pkg()
+    spec = importlib.util.spec_from_file_location("sourcebook_api_v011_mod", REPO_ROOT / "dashboard" / "plugin_api.py")
+    assert spec and spec.loader
+    api_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(api_mod)
+
+    app = FastAPI()
+    app.include_router(api_mod.router, prefix="/api/plugins/sourcebook")
+    client = TestClient(app)
+
+    nb = client.post("/api/plugins/sourcebook/notebooks", json={"title": "V011 API"}).json()
+    client.post(
+        f"/api/plugins/sourcebook/notebooks/{nb['id']}/sources",
+        json={
+            "title": "System Notes",
+            "text": "# Kernel\n\nLock-free ring buffers achieve 12.4M ops/sec under contention.\n\n## Cache\n\nEpoch-based reclamation cuts pause jitter to 80us.",
+            "kind": "markdown",
+        },
+    )
+
+    outline = client.get(f"/api/plugins/sourcebook/notebooks/{nb['id']}/sources/outline")
+    assert outline.status_code == 200
+    assert len(outline.json()) == 1
+
+    find_exact = client.post(
+        f"/api/plugins/sourcebook/notebooks/{nb['id']}/find",
+        json={"query": "12.4M ops/sec", "mode": "exact"},
+    )
+    assert find_exact.status_code == 200
+    assert find_exact.json()["total_hits"] == 1
+
+    bad_regex = client.post(
+        f"/api/plugins/sourcebook/notebooks/{nb['id']}/find",
+        json={"query": "[unclosed", "mode": "regex"},
+    )
+    assert bad_regex.status_code == 400
+
+    search_exact = client.get("/api/plugins/sourcebook/search", params={"q": "80us", "nb": nb["id"], "mode": "exact"})
+    assert search_exact.status_code == 200
+    assert len(search_exact.json()) == 1
+
+    fake_mp3 = b"ID3" + (b"\x00" * 1024)
+    monkeypatch.setattr(sourcebook.audio, "synthesize_dialogue_mp3", lambda turns, **kw: fake_mp3)
+
+    report_art = sourcebook.make(nb["id"], "report", {"extractive": True})
+    revised_report = sourcebook.revise_artifact(nb["id"], report_art["id"], "Focus on cache reclamation jitter", {"extractive": True})
+    assert "Focused revision" in revised_report["spec"]["markdown"]
+
+    audio_art = sourcebook.make(nb["id"], "audio", {"target_minutes": 3, "extractive": True})
+    assert audio_art["has_audio"] is True
+    revised_audio = sourcebook.revise_artifact(nb["id"], audio_art["id"], "Extend deeper on ring buffers", {"target_minutes": 10, "extractive": True})
+    assert revised_audio["has_audio"] is True
+    assert len(revised_audio["spec"]["turns"]) > len(audio_art["spec"]["turns"])
+
+    mm_art = sourcebook.make(nb["id"], "mindmap", {"extractive": True})
+    root_id = mm_art["spec"]["root"]["id"]
+    exp_job = client.post(
+        f"/api/plugins/sourcebook/notebooks/{nb['id']}/artifacts/{mm_art['id']}/mindmap/expand",
+        json={"node_id": root_id, "prompt": "cache reclamation"},
+    )
+    assert exp_job.status_code == 200
+    jid = exp_job.json()["job"]
+    st = {}
+    for _ in range(40):
+        st = client.get(f"/api/plugins/sourcebook/jobs/{jid}").json()
+        if st["status"] in ("done", "error"):
+            break
+        time.sleep(0.05)
+    assert st["status"] == "done"

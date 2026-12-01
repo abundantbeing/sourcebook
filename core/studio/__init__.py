@@ -43,11 +43,14 @@ _BUILTINS = [
     StudioGenerator(
         kind="audio",
         label="Audio Overview",
-        description="Two-host spoken podcast discussion (Alex & Maya) with neural audio synthesis and synchronized cited transcript.",
+        description="Configurable 2-host spoken podcast discussion (2 to 30 min) with chapters, neural TTS, and interactive Q&A.",
         instructions=(
             "Write a crisp, engaging two-host spoken podcast script between 'Alex' (analytical host) and 'Maya' (curious questioner) "
-            "in the '{style}' style (deep_dive | debate | brief | critique). Produce {count} to 14 natural conversational turns "
-            "(2 to 3 spoken sentences per turn, no markdown formatting or stage directions). Every turn must cite supporting chunk ids in cites."
+            "in the '{style}' style (deep_dive | debate | brief | critique). "
+            "Target approximately {target_minutes} minutes of dialogue ({target_turns} natural conversational turns, "
+            "3 to 5 rich spoken sentences per turn for deep episodes, no markdown formatting or stage directions). "
+            "Set 'target_minutes' to {target_minutes}, organize major topic shifts into 'chapters' with 'title', 'start_turn' (0-based turn index), and 'summary', "
+            "and cite supporting chunk ids in 'cites' on every factual turn."
         ),
         schema_file="audio.json",
     ),
@@ -225,6 +228,30 @@ def _clip(text: str, limit: int) -> str:
     return (cut or s[:limit]).rstrip() + "..."
 
 
+def _resolve_audio_targets(p: dict[str, Any]) -> tuple[int, int, str]:
+    duration = str(p.get("duration") or "").strip().lower()
+    preset_minutes = {"short": 2, "brief": 2, "medium": 5, "standard": 5, "long": 12, "deep": 20, "extended": 25}
+    raw_mins = p.get("target_minutes")
+    if raw_mins is not None and str(raw_mins).strip() != "":
+        target_minutes = max(2, min(30, int(float(raw_mins))))
+    elif duration in preset_minutes:
+        target_minutes = preset_minutes[duration]
+    else:
+        raw_count = int(p.get("count") or 8)
+        target_minutes = max(2, min(30, round(raw_count / 3.0))) if raw_count > 12 else 5
+    if not duration:
+        if target_minutes <= 3:
+            duration = "short"
+        elif target_minutes <= 7:
+            duration = "medium"
+        elif target_minutes <= 15:
+            duration = "long"
+        else:
+            duration = "deep"
+    target_turns = max(6, min(72, int(round(target_minutes * 3))))
+    return target_minutes, target_turns, duration
+
+
 def _extractive_studio(
     kind: str,
     context: str,
@@ -263,21 +290,34 @@ def _extractive_studio(
 
     if kind == "audio":
         style = str(p.get("style") or "deep_dive")
+        target_minutes, target_turns, _ = _resolve_audio_targets(p)
         turns: list[dict[str, Any]] = []
+        chapters: list[dict[str, Any]] = []
         if facts:
             turns.append({
                 "id": "t_1",
                 "speaker": "Alex",
-                "text": f"Welcome to your SourceBook Audio Overview on {focus}. We analyzed {len(sources_grouped)} active sources, and right away one finding stands out: {facts[0]['sentence']}",
+                "text": f"Welcome to your SourceBook Audio Overview on {focus}. We analyzed {len(sources_grouped)} active sources across a {target_minutes}-minute session, and right away one finding stands out: {facts[0]['sentence']}",
                 "cites": [facts[0]["chunk_id"]],
             })
-            for idx, f in enumerate(facts[1 : min(len(facts), max(6, count))], start=2):
+            chapters.append({"title": "Opening & Core Thesis", "start_turn": 0, "summary": _clip(facts[0]["sentence"], 140)})
+            body_budget = max(4, target_turns - 2)
+            fact_pool = list(facts[1:])
+            if len(fact_pool) < body_budget and len(facts) > 1:
+                while len(fact_pool) < body_budget:
+                    fact_pool.extend(facts)
+            seen_heads: set[str] = set()
+            for idx, f in enumerate(fact_pool[:body_budget], start=2):
                 speaker = "Maya" if idx % 2 == 0 else "Alex"
                 lead = (
                     f"That ties directly into {f['source_title']}. Under {f['heading']}, it notes: "
                     if speaker == "Maya"
-                    else f"And looking closely at {f['heading']}, the evidence adds another key piece: "
+                    else f"Looking closely at {f['heading']} in {f['source_title']}, the evidence adds another key detail: "
                 )
+                hd_key = str(f.get("heading") or f.get("source_title") or "").strip()
+                if hd_key and hd_key.lower() not in seen_heads and len(chapters) < 6 and len(turns) >= 3:
+                    seen_heads.add(hd_key.lower())
+                    chapters.append({"title": _clip(hd_key, 48), "start_turn": len(turns), "summary": _clip(f["sentence"], 140)})
                 turns.append({
                     "id": f"t_{idx}",
                     "speaker": speaker,
@@ -287,14 +327,16 @@ def _extractive_studio(
             turns.append({
                 "id": f"t_{len(turns) + 1}",
                 "speaker": "Maya" if len(turns) % 2 == 1 else "Alex",
-                "text": "Every point we covered links straight back to its exact passage in your notebook. Click any citation or ask us a follow-up question below to go deeper.",
+                "text": "Every point we covered links straight back to its exact passage in your notebook. Click any citation or interrupt us below to go deeper.",
                 "cites": [facts[0]["chunk_id"]],
             })
         spec: dict[str, Any] = {
             "title": f"Audio Overview: {focus[:48]}",
-            "subtitle": f"{style.replace('_', ' ').title()} across {len(sources_grouped)} sources",
+            "subtitle": f"{style.replace('_', ' ').title()} · ~{target_minutes} min across {len(sources_grouped)} sources",
             "style": style if style in ("deep_dive", "debate", "brief", "critique") else "deep_dive",
+            "target_minutes": target_minutes,
             "hosts": ["Alex", "Maya"],
+            "chapters": chapters,
             "turns": turns,
         }
     elif kind == "mindmap":
@@ -882,6 +924,10 @@ def run(
         "theme": "editorial",
         **(params or {}),
     }
+    target_minutes, target_turns, eff_duration = _resolve_audio_targets(p)
+    p["target_minutes"] = target_minutes
+    p["target_turns"] = target_turns
+    p["duration"] = eff_duration
     if kind == "slides":
         p.update(_build_slides_prompt_vars(p))
     if gen.custom_runner is not None:
@@ -961,6 +1007,74 @@ def run(
 
     if spec is None:
         return _extractive_studio(kind, context, allowed_ids, p, ctx=ctx, progress=progress)
+
+    if kind == "audio" and isinstance(spec.get("turns"), list):
+        turns_list = list(spec.get("turns") or [])
+        min_expected = int(target_turns * 0.72)
+        if target_turns >= 24 and len(turns_list) < min_expected:
+            if progress:
+                progress(f"Extending Audio Overview toward ~{target_minutes} min...", 70)
+            needed = max(6, target_turns - len(turns_list))
+            recent_tail = "\n".join(
+                f"{t.get('speaker', 'Host')}: {t.get('text', '')}" for t in turns_list[-6:]
+            )
+            cont_schema = {
+                "type": "object",
+                "properties": {
+                    "chapters": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "title": {"type": "string"},
+                                "summary": {"type": "string"},
+                            },
+                            "required": ["title"],
+                        },
+                    },
+                    "turns": schema["properties"]["turns"],
+                },
+                "required": ["turns"],
+            }
+            try:
+                cont, _ = runtime.complete_json(
+                    instructions=(
+                        f"Continue this {p['style']} Audio Overview between Alex and Maya with {needed} additional deep conversational turns "
+                        "exploring secondary angles, nuances, trade-offs, and disagreements across the remaining <sources> without repeating prior points. "
+                        "Cite supporting chunk ids in 'cites' on every factual turn."
+                    ),
+                    input_blocks=[
+                        {
+                            "type": "text",
+                            "text": f"Existing dialogue ending:\n{recent_tail}\n\n<sources>\n{context}\n</sources>",
+                        }
+                    ],
+                    json_schema=cont_schema,
+                    schema_name="sourcebook.audio.extend",
+                    purpose="sourcebook.studio.audio.extend",
+                    task=aux_task,
+                    provider=provider,
+                    model=model,
+                    temperature=0.3,
+                    ctx=ctx,
+                )
+                extra_turns = [t for t in (cont.get("turns") or []) if isinstance(t, dict) and str(t.get("text") or "").strip()]
+                if extra_turns:
+                    start_idx = len(turns_list)
+                    chapters = list(spec.get("chapters") or [])
+                    extra_chaps = [c for c in (cont.get("chapters") or []) if isinstance(c, dict) and c.get("title")]
+                    if extra_chaps:
+                        chapters.append({"title": str(extra_chaps[0]["title"]), "start_turn": start_idx, "summary": str(extra_chaps[0].get("summary") or "")})
+                    for off, t in enumerate(extra_turns, start=1):
+                        t_copy = dict(t)
+                        t_copy["id"] = f"t_{start_idx + off}"
+                        turns_list.append(t_copy)
+                    spec["turns"] = turns_list
+                    if chapters:
+                        spec["chapters"] = chapters
+            except Exception:
+                pass
+        spec.setdefault("target_minutes", target_minutes)
 
     if progress:
         progress("Verifying citations...", 74)

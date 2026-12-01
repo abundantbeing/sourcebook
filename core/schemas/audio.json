@@ -4,9 +4,22 @@
     "title": { "type": "string" },
     "subtitle": { "type": "string" },
     "style": { "type": "string", "enum": ["deep_dive", "debate", "brief", "critique"] },
+    "target_minutes": { "type": "number" },
     "hosts": {
       "type": "array",
       "items": { "type": "string" }
+    },
+    "chapters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "start_turn": { "type": "integer" },
+          "summary": { "type": "string" }
+        },
+        "required": ["title", "start_turn"]
+      }
     },
     "turns": {
       "type": "array",

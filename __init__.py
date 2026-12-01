@@ -624,8 +624,13 @@ def make(
     audio_bytes: Optional[bytes] = None
     if kind == "audio" and not params.get("skip_audio") and isinstance(spec.get("turns"), list):
         if progress:
-            progress("Synthesizing 2-host podcast audio...", 88)
-        audio_bytes = audio.synthesize_dialogue_mp3(spec["turns"], language=str(params.get("language") or "English"), ctx=ctx)
+            progress("Synthesizing 2-host podcast audio...", 80)
+        audio_bytes = audio.synthesize_dialogue_mp3(
+            spec["turns"],
+            language=str(params.get("language") or "English"),
+            ctx=ctx,
+            progress=progress,
+        )
 
     store.record_chunk_hits(nb, cites, surface="studio")
     artifact = store.save_artifact(

@@ -3,6 +3,7 @@ import { Icon, sdk } from '../sdk.js'
 import { api, downloadBinaryBase64, pollJob } from '../api.js'
 import { HermesSpinner } from './DitherSurface.jsx'
 import { SlideDeckModal } from './SlideDeckModal.jsx'
+import { StudioCustomizeModal } from './StudioCustomizeModal.jsx'
 import { StudyGuideView } from './renderers/StudyGuideView.jsx'
 import { AudioOverviewView } from './renderers/AudioOverviewView.jsx'
 import { FlashcardsView } from './renderers/FlashcardsView.jsx'
@@ -25,6 +26,24 @@ const STUDIO_FORMATS = [
 
 const KIND_META = Object.fromEntries(STUDIO_FORMATS.map(f => [f.kind, f]))
 
+const DURATION_MINUTES = {
+  short: 2,
+  medium: 5,
+  long: 12,
+  deep: 20
+}
+
+const REFINE_CHIPS = {
+  report: ['Go deeper with examples', 'Add comparison table', 'List open questions'],
+  audio: ['Extend +5 min deeper', 'Focus on disagreements', 'Add practical takeaways'],
+  mindmap: ['Add deeper sub-branches', 'Add cross-branch links', 'Expand node summaries'],
+  flashcards: ['Add 10 harder cards', 'Focus on mechanisms', 'Add memory hints'],
+  quiz: ['Make questions harder', 'Add scenario questions', 'Cover more sources'],
+  table: ['Cover all active sources', 'Add pros and caveats', 'Highlight numeric metrics'],
+  infographic: ['Add deeper metric details', 'Focus on comparisons', 'Include more blocks'],
+  slides: ['Tighten into executive deck', 'Add concrete numbers', 'Strengthen action titles']
+}
+
 export function StudioPanel({
   ctx,
   nbId,
@@ -37,6 +56,8 @@ export function StudioPanel({
   onToggleExpand,
   onSelectArtifact,
   onOpenChunk,
+  onAskChat,
+  onSaveNote,
   onRefresh,
   onError
 }) {
@@ -48,18 +69,26 @@ export function StudioPanel({
   const [showOpts, setShowOpts] = useState(false)
   const [template, setTemplate] = useState('briefing')
   const [audioStyle, setAudioStyle] = useState('deep_dive')
+  const [audioDuration, setAudioDuration] = useState('medium')
+  const [depth, setDepth] = useState('standard')
   const [count, setCount] = useState(8)
   const [language, setLanguage] = useState('English')
   const [includeImages, setIncludeImages] = useState(false)
   const [slideModalOpen, setSlideModalOpen] = useState(false)
   const [slideModalMode, setSlideModalMode] = useState('create')
   const [slideModalArt, setSlideModalArt] = useState(null)
+  const [customModalKind, setCustomModalKind] = useState('')
+  const [refineDraft, setRefineDraft] = useState('')
   const [openMenuId, setOpenMenuId] = useState('')
   const [autoPresentId, setAutoPresentId] = useState('')
   const [renameTarget, setRenameTarget] = useState(null)
   const [renameValue, setRenameValue] = useState('')
   const [inspectTarget, setInspectTarget] = useState(null)
   const cancelPollRef = useRef(null)
+
+  useEffect(() => {
+    setRefineDraft('')
+  }, [selectedArtifactId])
 
   useEffect(() => {
     return () => cancelPollRef.current?.()
@@ -92,9 +121,12 @@ export function StudioPanel({
     setRunningKind(kind)
     setStage(`Generating ${KIND_META[kind]?.label || kind}...`)
     const params = overrideParams || {
-      ...(focusPrompt.trim() ? { focus: focusPrompt.trim() } : {}),
+      ...(focusPrompt.trim() ? { focus: focusPrompt.trim(), instructions: focusPrompt.trim() } : {}),
       template,
       style: audioStyle,
+      duration: audioDuration,
+      target_minutes: DURATION_MINUTES[audioDuration] || 5,
+      depth,
       count: Number(count) || 8,
       language,
       ...(includeImages && capabilities?.image_generate ? { include_images: true } : {})
@@ -134,16 +166,16 @@ export function StudioPanel({
     }
   }
 
-  async function runSlideRevision(aid, revisionPrompt, params) {
-    if (!nbId || !aid || runningKind) return
-    setRunningKind('slides')
-    setStage('Revising slide deck...')
+  async function runArtifactRevision(aid, revisionPrompt, params, kindHint = 'slides') {
+    if (!nbId || !aid || runningKind || !String(revisionPrompt || '').trim()) return
+    setRunningKind(kindHint)
+    setStage(`Refining ${KIND_META[kindHint]?.label || kindHint}...`)
     try {
       const { job } = await api(`/notebooks/${encodeURIComponent(nbId)}/artifacts/${encodeURIComponent(aid)}/revise`, {
         method: 'POST',
         body: {
-          prompt: revisionPrompt,
-          params,
+          prompt: String(revisionPrompt).trim(),
+          params: params || {},
           source_ids: params?.source_ids
         }
       })
@@ -151,10 +183,11 @@ export function StudioPanel({
       cancelPollRef.current = pollJob(
         ctx,
         job,
-        j => setStage(j.stage || 'Revising...'),
+        j => setStage(j.stage || 'Refining...'),
         async result => {
           setRunningKind('')
           setStage('')
+          setRefineDraft('')
           await onRefresh()
           if (result?.id) {
             setActiveArt(result)
@@ -164,13 +197,13 @@ export function StudioPanel({
         err => {
           setRunningKind('')
           setStage('')
-          onError?.(err.message || 'Could not revise slide deck.')
+          onError?.(err.message || 'Could not refine artifact.')
         }
       )
     } catch (err) {
       setRunningKind('')
       setStage('')
-      onError?.(err.message || 'Could not start slide revision.')
+      onError?.(err.message || 'Could not start artifact revision.')
     }
   }
 
@@ -268,7 +301,22 @@ export function StudioPanel({
       case 'quiz':
         return <QuizView artifact={activeArt} onOpenChunk={onOpenChunk} />
       case 'mindmap':
-        return <MindMapView artifact={activeArt} onOpenChunk={onOpenChunk} />
+        return (
+          <MindMapView
+            ctx={ctx}
+            nbId={nbId}
+            artifact={activeArt}
+            expanded={expanded}
+            onToggleExpand={onToggleExpand}
+            onOpenChunk={onOpenChunk}
+            onArtifactUpdated={updated => {
+              setActiveArt(updated)
+              onRefresh?.()
+            }}
+            onAskChat={onAskChat}
+            onSaveNote={onSaveNote}
+          />
+        )
       case 'infographic':
         return <InfographicView artifact={activeArt} onOpenChunk={onOpenChunk} />
       case 'table':
@@ -359,6 +407,56 @@ export function StudioPanel({
             </div>
           ) : null}
           <div className="sb-viewer-body sb-scroll">{renderViewer()}</div>
+          <div className="sb-refine-bar">
+            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center' }}>
+              <span style={{ fontSize: 10.5, fontWeight: 650, color: 'var(--ui-text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                Refine
+              </span>
+              {(REFINE_CHIPS[activeArt.kind] || []).map(chip => (
+                <button
+                  key={chip}
+                  type="button"
+                  className="sb-chip-q"
+                  style={{ fontSize: 11, padding: '2px 8px' }}
+                  disabled={Boolean(runningKind)}
+                  onClick={() => {
+                    const nextParams =
+                      activeArt.kind === 'audio' && chip.includes('+5 min')
+                        ? { target_minutes: Math.min(30, Number(activeArt?.spec?.target_minutes || 5) + 5) }
+                        : {}
+                    runArtifactRevision(activeArt.id, chip, nextParams, activeArt.kind)
+                  }}
+                >
+                  {chip}
+                </button>
+              ))}
+            </div>
+            <form
+              onSubmit={e => {
+                e.preventDefault()
+                if (!refineDraft.trim()) return
+                runArtifactRevision(activeArt.id, refineDraft.trim(), {}, activeArt.kind)
+              }}
+              style={{ display: 'flex', gap: 6, alignItems: 'center' }}
+            >
+              <input
+                className="sb-input"
+                style={{ flex: 1, height: 28, fontSize: 12 }}
+                value={refineDraft}
+                onChange={e => setRefineDraft(e.target.value)}
+                placeholder={`Steer or deepen this ${KIND_META[activeArt.kind]?.label || 'artifact'} with Hermes...`}
+                disabled={Boolean(runningKind)}
+              />
+              <button
+                type="submit"
+                className="sb-btn sb-btn-primary"
+                style={{ height: 28 }}
+                disabled={Boolean(runningKind) || !refineDraft.trim()}
+              >
+                <Icon name="Sparkles" size={12} /> Refine
+              </button>
+            </form>
+          </div>
         </div>
       ) : (
         <>
@@ -397,6 +495,9 @@ export function StudioPanel({
                     <select className="sb-select" value={template} onChange={e => setTemplate(e.target.value)}>
                       <option value="briefing">Briefing</option>
                       <option value="study_guide">Study Guide</option>
+                      <option value="deep_dossier">Deep Dossier</option>
+                      <option value="literature_review">Literature Review</option>
+                      <option value="technical_audit">Technical Audit</option>
                       <option value="faq">FAQ</option>
                       <option value="timeline">Timeline</option>
                       <option value="blog">Blog Post</option>
@@ -413,11 +514,30 @@ export function StudioPanel({
                     </select>
                   </label>
                   <label className="sb-field">
+                    <span className="sb-label" style={{ fontSize: 10.5 }}>Audio length</span>
+                    <select className="sb-select" value={audioDuration} onChange={e => setAudioDuration(e.target.value)}>
+                      <option value="short">2 min Quick</option>
+                      <option value="medium">5 min Standard</option>
+                      <option value="long">12 min Deep Dive</option>
+                      <option value="deep">20 min Extended</option>
+                    </select>
+                  </label>
+                  <label className="sb-field">
+                    <span className="sb-label" style={{ fontSize: 10.5 }}>Depth</span>
+                    <select className="sb-select" value={depth} onChange={e => setDepth(e.target.value)}>
+                      <option value="concise">Concise</option>
+                      <option value="standard">Standard</option>
+                      <option value="comprehensive">Comprehensive</option>
+                    </select>
+                  </label>
+                  <label className="sb-field">
                     <span className="sb-label" style={{ fontSize: 10.5 }}>Items / slides</span>
                     <select className="sb-select" value={count} onChange={e => setCount(Number(e.target.value))}>
                       <option value={5}>5</option>
                       <option value={8}>8</option>
                       <option value={12}>12</option>
+                      <option value={20}>20</option>
+                      <option value={30}>30</option>
                     </select>
                   </label>
                   <label className="sb-field">
@@ -449,17 +569,32 @@ export function StudioPanel({
 
           <div className="sb-studio-grid">
             {STUDIO_FORMATS.map(fmt => (
-              <button
-                key={fmt.kind}
-                type="button"
-                className="sb-studio-tile"
-                disabled={!hasActiveSources || Boolean(runningKind)}
-                onClick={() => handleTileClick(fmt.kind)}
-                title={fmt.kind === 'slides' ? 'Customize Slide Deck (format, sources, prompt, Hermes ImageGen, outline review)' : `Generate ${fmt.label}`}
-              >
-                <Icon name={fmt.icon} size={14} style={{ color: 'var(--ui-accent)', flexShrink: 0 }} />
-                <span>{runningKind === fmt.kind ? 'Generating...' : fmt.label}</span>
-              </button>
+              <div key={fmt.kind} className="sb-studio-tile-wrap">
+                <button
+                  type="button"
+                  className="sb-studio-tile"
+                  disabled={!hasActiveSources || Boolean(runningKind)}
+                  onClick={() => handleTileClick(fmt.kind)}
+                  title={fmt.kind === 'slides' ? 'Customize Slide Deck (format, sources, prompt, Hermes ImageGen, outline review)' : `Generate ${fmt.label}`}
+                >
+                  <Icon name={fmt.icon} size={14} style={{ color: 'var(--ui-accent)', flexShrink: 0 }} />
+                  <span style={{ flex: 1, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {runningKind === fmt.kind ? 'Generating...' : fmt.label}
+                  </span>
+                </button>
+                {fmt.kind !== 'slides' ? (
+                  <button
+                    type="button"
+                    className="sb-studio-tile-cfg"
+                    disabled={!hasActiveSources || Boolean(runningKind)}
+                    title={`Customize ${fmt.label} (duration, depth, sources, focus)`}
+                    aria-label={`Customize ${fmt.label}`}
+                    onClick={() => setCustomModalKind(fmt.kind)}
+                  >
+                    <Icon name="SlidersHorizontal" size={11} />
+                  </button>
+                ) : null}
+              </div>
             ))}
           </div>
 
@@ -607,7 +742,26 @@ export function StudioPanel({
         mode={slideModalMode}
         onClose={() => setSlideModalOpen(false)}
         onGenerate={params => runGenerator('slides', params)}
-        onRevise={runSlideRevision}
+        onRevise={(aid, prompt, params) => runArtifactRevision(aid, prompt, params, 'slides')}
+      />
+
+      <StudioCustomizeModal
+        open={Boolean(customModalKind)}
+        kind={customModalKind}
+        sources={sources}
+        capabilities={capabilities}
+        initialFocus={focusPrompt}
+        initialDefaults={{
+          template,
+          style: audioStyle,
+          targetMinutes: DURATION_MINUTES[audioDuration] || 5,
+          depth,
+          count,
+          language,
+          includeImages
+        }}
+        onClose={() => setCustomModalKind('')}
+        onGenerate={(k, params) => runGenerator(k, params)}
       />
 
       {/* Rename Artifact Modal */}

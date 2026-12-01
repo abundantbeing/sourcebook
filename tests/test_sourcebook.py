@@ -627,10 +627,23 @@ def test_deep_research_skips_thin_pages(isolated_data_dir: Path, monkeypatch: py
     }
     monkeypatch.setattr(sourcebook.ingest, "extract_url", lambda url, ctx=None: (url, bodies[url], {}))
 
-    res = sourcebook.ingest.deep_research_ingest(nb["id"], "hybrid retrieval recall", depth="quick")
-    assert [i["url"] for i in res["ingested"]] == ["https://docs.example.net/study"]
-    assert "https://example.org/landing" in res["skipped"]
+    res_skim = sourcebook.ingest.deep_research_ingest(nb["id"], "hybrid retrieval recall", depth="quick")
+    assert [i["url"] for i in res_skim["ingested"]] == ["https://docs.example.net/study"]
+    assert "https://example.org/landing" in res_skim["skipped"]
     assert len(sourcebook.store.list_sources(nb["id"])) == 1
+
+    existing_short = sourcebook.store.add_source(nb["id"], "Saved Short Note", "# Landing\n\nBook a demo today.\n", kind="text")
+    monkeypatch.setattr(
+        sourcebook.ingest,
+        "discover_web_sources",
+        lambda q, limit=8, ctx=None: [
+            {"title": "Mirror Landing", "url": "https://mirror.example.org/landing", "domain": "mirror.example.org", "snippet": "Book a demo"},
+        ],
+    )
+    bodies["https://mirror.example.org/landing"] = "# Landing\n\nBook a demo today.\n"
+    res_dup = sourcebook.ingest.deep_research_ingest(nb["id"], "demo", depth="quick")
+    assert "https://mirror.example.org/landing" in res_dup["skipped"]
+    assert any(s["id"] == existing_short["id"] for s in sourcebook.store.list_sources(nb["id"]))
 
 
 def test_deep_research_parses_data_web_and_filters_offtopic(isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -692,6 +705,24 @@ def test_deep_research_parses_data_web_and_filters_offtopic(isolated_data_dir: P
     res = sourcebook.ingest.deep_research_ingest(nb["id"], "enterprise sales pipeline", depth="quick")
     assert res["dropped_offtopic"] >= 1
     assert [i["url"] for i in res["ingested"]] == ["https://docs.example.net/pipeline"]
+
+    stop_terms = sourcebook.ingest._extract_topic_terms("impact of automation on enterprise sales")
+    assert "of" not in stop_terms and "on" not in stop_terms
+    assert not sourcebook.ingest._term_overlap_ok(
+        stop_terms,
+        {"title": "History of Madden NFL", "snippet": "Sports franchise on consoles", "url": "https://example.org/nfl"},
+    )
+
+    seen_schemas: list[dict[str, Any]] = []
+    monkeypatch.setattr(sourcebook.runtime, "llm_available", lambda ctx=None: True)
+    monkeypatch.setattr(
+        sourcebook.runtime,
+        "complete_json",
+        lambda **kw: (seen_schemas.append(kw["json_schema"]) or {"queries": [f"q{i}" for i in range(8)]}, {}),
+    )
+    planned_8 = sourcebook.ingest.plan_research_queries("enterprise automation", num_queries=8)
+    assert len(planned_8) == 8
+    assert seen_schemas and seen_schemas[0]["properties"]["queries"]["maxItems"] == 8
 
     monkeypatch.setattr(
         sourcebook.ingest,

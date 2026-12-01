@@ -10,6 +10,10 @@ from . import runtime
 
 CITE_RE = re.compile(r"\[\[c:([a-zA-Z0-9_-]+:\d+)\]\]")
 _WORD_RE = re.compile(r"[a-z0-9]{2,}")
+_CJK_RUN_RE = re.compile(
+    r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3040-\u309f\u30a0-\u30ff\u31f0-\u31ff\uac00-\ud7af\u1100-\u11ff\u3130-\u318f]+"
+)
+_SENTENCE_SPLIT_RE = re.compile(r"(?:(?<=[.!?])\s+|(?<=[。！？])\s*)(?!\[\[c:)")
 _NUM_RE = re.compile(
     r"(?<!\d)\d{1,3}(?:[ \u00a0\u202f\u2009',]\d{3})+(?!\d)(?:[.,]\d+)?%?"
     r"|(?<!\d)\d+(?:[.,]\d+)?%?"
@@ -123,7 +127,14 @@ def pack(chunks: Iterable[dict[str, Any]], titles: dict[str, str], budget_chars:
 
 
 def _content_tokens(text: str) -> set[str]:
-    return {_stem(t) for t in _WORD_RE.findall(text.lower()) if t not in _STOPWORDS and len(t) >= 2}
+    out = {_stem(t) for t in _WORD_RE.findall((text or "").lower()) if t not in _STOPWORDS and len(t) >= 2}
+    for run in _CJK_RUN_RE.findall(text or ""):
+        if len(run) == 1:
+            out.add(run)
+        else:
+            for i in range(len(run) - 1):
+                out.add(run[i : i + 2])
+    return out
 
 
 def _bigrams(text: str) -> set[tuple[str, str]]:
@@ -155,8 +166,9 @@ def _split_sentences(text: str) -> list[str]:
     clean = re.sub(r"\s+", " ", (text or "").strip())
     if not clean:
         return []
-    parts = re.split(r"(?<=[.!?])\s+(?!\[\[c:)", clean)
-    return [p.strip() for p in parts if len(p.strip()) >= 20]
+    parts = _SENTENCE_SPLIT_RE.split(clean)
+    min_len = 10 if _CJK_RUN_RE.search(clean) else 20
+    return [p.strip() for p in parts if len(p.strip()) >= min_len]
 
 
 def validate(answer: str, allowed_ids: set[str]) -> tuple[str, list[str], dict[str, Any]]:
@@ -174,7 +186,7 @@ def validate(answer: str, allowed_ids: set[str]) -> tuple[str, list[str], dict[s
     lines = [ln.strip() for ln in clean.splitlines() if ln.strip() and not ln.strip().startswith(("#", "```", "|---"))]
     factual: list[str] = []
     for ln in lines:
-        for sent in re.split(r"(?<=[.!?])\s+(?!\[\[c:)", ln):
+        for sent in _SENTENCE_SPLIT_RE.split(ln):
             if len(sent.strip()) >= 35:
                 factual.append(sent)
     if not factual:
@@ -205,7 +217,7 @@ def verify_claims(
         if in_code or not ln or ln.startswith("#") or ln.startswith("|---"):
             continue
         ln_clean = re.sub(r"^(?:[-*+]|\d+\.)\s+", "", ln)
-        for sent in re.split(r"(?<=[.!?])\s+(?!\[\[c:)", ln_clean):
+        for sent in _SENTENCE_SPLIT_RE.split(ln_clean):
             raw_sent = sent.strip()
             if len(raw_sent) < 28:
                 continue

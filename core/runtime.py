@@ -602,61 +602,31 @@ def save_to_hermes_memory(
     clean = redact(clean, force=True)[:420]
     tgt = "user" if str(target or "").lower() == "user" else "memory"
 
-    # Tier 1: Native Hermes `memory` tool (honors write gates, char limits, and security scanning)
-    if _probe_tool("memory"):
-        try:
-            raw = dispatch_tool(
-                "memory",
-                {"target": tgt, "operations": [{"action": "add", "content": clean}]},
-                ctx=ctx,
-            )
-            data = json.loads(raw) if isinstance(raw, str) else raw
-            if isinstance(data, dict):
-                if data.get("success") or data.get("staged"):
-                    return {
-                        "saved": bool(data.get("success") and not data.get("staged")),
-                        "staged": bool(data.get("staged")),
-                        "target": tgt,
-                        "backend": "hermes_memory_tool",
-                        "message": str(
-                            data.get("message")
-                            or ("Staged for Hermes Memory approval." if data.get("staged") else "Saved verified insight to Hermes Memory.")
-                        ),
-                        "usage": data.get("usage"),
-                    }
-                if data.get("error"):
-                    raise ValueError(str(data["error"]))
-        except ValueError:
-            raise
-        except Exception as exc:
-            logger.debug("Hermes memory tool dispatch fallback: %s", exc)
+    if not _probe_tool("memory"):
+        raise ValueError("Hermes memory is disabled")
 
-    # Tier 2: Direct profile-scoped `<HERMES_HOME>/memories/MEMORY.md` fallback when running outside agent runtime
-    try:
-        from hermes_constants import get_hermes_home
-
-        mem_dir = Path(get_hermes_home()) / "memories"
-    except Exception:
-        import os
-
-        mem_dir = Path(os.environ.get("HERMES_HOME", Path.home() / ".hermes")) / "memories"
-    mem_dir.mkdir(parents=True, exist_ok=True)
-    fname = "USER.md" if tgt == "user" else "MEMORY.md"
-    mpath = mem_dir / fname
-    existing = mpath.read_text(encoding="utf-8-sig") if mpath.is_file() else ""
-    delimiter = "\n§\n"
-    entries = [e.strip() for e in existing.split(delimiter) if e.strip()] if existing.strip() else []
-    if clean not in entries:
-        entries.append(clean)
-        mpath.write_text(delimiter.join(entries) + "\n", encoding="utf-8")
-    return {
-        "saved": True,
-        "staged": False,
-        "target": tgt,
-        "backend": "hermes_memories_file",
-        "path": str(mpath),
-        "message": f"Saved verified insight to Hermes {fname}.",
-    }
+    raw = dispatch_tool(
+        "memory",
+        {"target": tgt, "operations": [{"action": "add", "content": clean}]},
+        ctx=ctx,
+    )
+    data = json.loads(raw) if isinstance(raw, str) else raw
+    if isinstance(data, dict):
+        if data.get("success") or data.get("staged"):
+            return {
+                "saved": bool(data.get("success") and not data.get("staged")),
+                "staged": bool(data.get("staged")),
+                "target": tgt,
+                "backend": "hermes_memory_tool",
+                "message": str(
+                    data.get("message")
+                    or ("Staged for Hermes Memory approval." if data.get("staged") else "Saved verified insight to Hermes Memory.")
+                ),
+                "usage": data.get("usage"),
+            }
+        if data.get("error"):
+            raise ValueError(str(data["error"]))
+    raise ValueError("Hermes memory tool could not save entry")
 
 
 def probe_capabilities(ctx: Any = None) -> dict[str, Any]:
@@ -664,6 +634,7 @@ def probe_capabilities(ctx: Any = None) -> dict[str, Any]:
     models_info = list_available_models()
     cfg = _load_hermes_config()
     img_ok, img_provider, img_model = _probe_image_gen_info(cfg)
+    memory_on = _probe_tool("memory")
     return {
         "llm": llm_available(ctx),
         "active_model": models_info["active"],
@@ -671,8 +642,8 @@ def probe_capabilities(ctx: Any = None) -> dict[str, Any]:
         "provider_override_allowed": models_info["trust"]["allow_provider_override"],
         "web_extract": _probe_tool("web_extract"),
         "web_search": _probe_tool("web_search"),
-        "memory": True,
-        "memory_tool": _probe_tool("memory"),
+        "memory": memory_on,
+        "memory_tool": memory_on,
         "image_generate": img_ok,
         "image_gen_provider": img_provider,
         "image_gen_model": img_model,

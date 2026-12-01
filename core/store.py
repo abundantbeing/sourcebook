@@ -23,6 +23,13 @@ from typing import Any, Iterable, Optional
 _ID_RE = re.compile(r"^[a-z]+_[a-f0-9]{6,32}$")
 _CHUNK_ID_RE = re.compile(r"^[a-z]+_[a-f0-9]{6,32}:\d+$")
 _TOKEN_RE = re.compile(r"[^\W_]{2,}", re.UNICODE)
+_NON_CJK_TOKEN_RE = re.compile(
+    r"[^\W_\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3040-\u309f\u30a0-\u30ff\u31f0-\u31ff\uac00-\ud7af\u1100-\u11ff\u3130-\u318f]{2,}",
+    re.UNICODE,
+)
+_CJK_RUN_RE = re.compile(
+    r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3040-\u309f\u30a0-\u30ff\u31f0-\u31ff\uac00-\ud7af\u1100-\u11ff\u3130-\u318f]+"
+)
 _PAGE_MARKER_RE = re.compile(r"<!--\s*p:(\d+)\s*-->")
 _TIME_MARKER_RE = re.compile(r"<!--\s*t:(\d+)\s*-->")
 _METRIC_CLAIM_RE = re.compile(
@@ -80,11 +87,33 @@ def _stem_token(tok: str) -> str:
     return w
 
 
+def _cjk_tokens(text: str, *, include_unigrams: bool = True) -> list[str]:
+    out: list[str] = []
+    for run in _CJK_RUN_RE.findall(text or ""):
+        if len(run) == 1:
+            out.append(run)
+            continue
+        for i in range(len(run) - 1):
+            out.append(run[i : i + 2])
+        if include_unigrams:
+            out.extend(run)
+    return out
+
+
+def _fts_index_text(text: str) -> str:
+    if not text or not _CJK_RUN_RE.search(text):
+        return text or ""
+    segs = _cjk_tokens(text, include_unigrams=True)
+    return f"{text}\n{' '.join(segs)}" if segs else text
+
+
 def _hash_embed(text: str, dim: int = _VEC_DIM) -> bytes:
-    """Zero-dependency local semantic vector combining stemmed canonical tokens, bigrams, and char 4-grams."""
+    """Zero-dependency local semantic vector combining stemmed canonical tokens, bigrams, char 4-grams, and CJK n-grams."""
     vec = [0.0] * dim
-    raw_toks = [t.lower() for t in _TOKEN_RE.findall(text or "") if t.lower() not in _STOPWORDS]
+    raw_toks = [t.lower() for t in _NON_CJK_TOKEN_RE.findall(text or "") if t.lower() not in _STOPWORDS]
     stems = [_stem_token(t) for t in raw_toks]
+    cjk_bi = _cjk_tokens(text or "", include_unigrams=False)
+    cjk_uni = [ch for run in _CJK_RUN_RE.findall(text or "") for ch in run]
 
     def _add(feature: str, weight: float) -> None:
         h = hashlib.blake2b(feature.encode("utf-8", errors="ignore"), digest_size=4).digest()
@@ -100,6 +129,10 @@ def _hash_embed(text: str, dim: int = _VEC_DIM) -> bytes:
                 _add(f"g:{st[i:i+4]}", 0.45)
     for i in range(min(250, max(0, len(stems) - 1))):
         _add(f"b:{stems[i]}_{stems[i+1]}", 1.2)
+    for bg in cjk_bi[:400]:
+        _add(f"c2:{bg}", 2.0)
+    for ch in cjk_uni[:400]:
+        _add(f"c1:{ch}", 0.75)
 
     norm = math.sqrt(sum(v * v for v in vec)) or 1.0
     arr = array.array("f", (v / norm for v in vec))
@@ -259,7 +292,9 @@ def build_fts_query(raw: str, max_terms: int = 16) -> Optional[str]:
     """Turn arbitrary user input into a crash-proof FTS5 MATCH query."""
     if not raw or not isinstance(raw, str):
         return None
-    tokens = _TOKEN_RE.findall(raw)
+    latin_tokens = _NON_CJK_TOKEN_RE.findall(raw)
+    cjk_bi = _cjk_tokens(raw, include_unigrams=False)
+    tokens = [*cjk_bi, *latin_tokens] if cjk_bi else [*latin_tokens, *_cjk_tokens(raw, include_unigrams=True)]
     if not tokens:
         return None
     non_stop = [t for t in tokens if t.lower() not in _STOPWORDS]
@@ -544,7 +579,7 @@ def _index_source_rows(con: sqlite3.Connection, src_id: str, parts: list[dict[st
         )
         con.execute(
             "INSERT INTO chunks_fts(id, source_id, text, heading) VALUES(?,?,?,?)",
-            (cid, src_id, p["text"], p["heading"]),
+            (cid, src_id, _fts_index_text(p["text"]), _fts_index_text(p["heading"])),
         )
         vec_blob = _hash_embed(f"{p['heading']}\n{p['text']}")
         con.execute(
@@ -561,6 +596,27 @@ def _index_source_rows(con: sqlite3.Connection, src_id: str, parts: list[dict[st
 
 def _ensure_vectors_and_claims(con: sqlite3.Connection) -> None:
     """Backfill chunk_vectors and claims automatically for older notebooks created prior to hybrid search."""
+    schema_ver = con.execute("PRAGMA user_version").fetchone()[0]
+    if schema_ver < 2:
+        cjk_rows = con.execute("SELECT id, source_id, heading, text FROM chunks").fetchall()
+        changed_cjk = False
+        for r in cjk_rows:
+            combined = f"{r['heading']}\n{r['text']}"
+            if _CJK_RUN_RE.search(combined):
+                con.execute("DELETE FROM chunks_fts WHERE id=?", (r["id"],))
+                con.execute(
+                    "INSERT INTO chunks_fts(id, source_id, text, heading) VALUES(?,?,?,?)",
+                    (r["id"], r["source_id"], _fts_index_text(r["text"]), _fts_index_text(r["heading"])),
+                )
+                con.execute(
+                    "INSERT OR REPLACE INTO chunk_vectors(chunk_id, source_id, dim, vec) VALUES(?,?,?,?)",
+                    (r["id"], r["source_id"], _VEC_DIM, _hash_embed(combined)),
+                )
+                changed_cjk = True
+        con.execute("PRAGMA user_version = 2")
+        if changed_cjk or cjk_rows is not None:
+            con.commit()
+
     missing_vecs = con.execute(
         "SELECT c.id, c.source_id, c.heading, c.text FROM chunks c "
         "LEFT JOIN chunk_vectors v ON v.chunk_id = c.id WHERE v.chunk_id IS NULL LIMIT 400"
@@ -1221,7 +1277,8 @@ def search(
     src_titles = {s["id"]: s.get("title", "") for s in list_sources(nb)}
     fts_q = build_fts_query(query)
     q_vec = _hash_embed(query or "")
-    q_stems = {_stem_token(t) for t in _TOKEN_RE.findall(query or "") if t.lower() not in _STOPWORDS}
+    q_stems = {_stem_token(t) for t in _NON_CJK_TOKEN_RE.findall(query or "") if t.lower() not in _STOPWORDS}
+    has_q_features = bool(q_stems or _CJK_RUN_RE.search(query or ""))
     _, phrase, terms = _compile_literal_matcher(query, regex=False, case_sensitive=case_sensitive)
 
     with closing(_open_db(nb)) as con:
@@ -1245,7 +1302,7 @@ def search(
                 rank += 1
 
         vec_scores: list[tuple[float, str]] = []
-        if q_stems:
+        if has_q_features:
             vrows = con.execute("SELECT chunk_id, source_id, vec FROM chunk_vectors").fetchall()
             for vr in vrows:
                 if allowed is not None and vr["source_id"] not in allowed:

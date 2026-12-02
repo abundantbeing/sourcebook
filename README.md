@@ -39,6 +39,14 @@ All screenshots show SourceBook running inside Hermes Desktop. SourceBook adopts
 - **Works in chat everywhere.** Bind any Hermes session with `/sourcebook use <nb_id>` across Desktop, CLI, Telegram, Discord, or Slack, pin models with `/sourcebook model`, sync folders with `/sourcebook sync`, or launch automated web synthesis with `/sourcebook research <nb_id> <topic>`.
 - **Local extractive fallback.** When no external model provider is configured, SourceBook still answers questions and generates all eight Studio formats locally from your indexed chunks, labeled clearly as `Local extractive`.
 
+## In the redesigned Desktop
+
+SourceBook fits itself to whichever Hermes Desktop you run. In the redesign it takes the redesign's own surfaces, type and sharper shapes, sits inside its workspace frame, and keeps the composer's spectrum edge; switch back to the classic look and it looks as it always has.
+
+| Dark | Light |
+| --- | --- |
+| [![SourceBook in the redesigned Hermes Desktop, dark](docs/screenshots/redesign-workspace-dark.png)](docs/screenshots/redesign-workspace-dark.png) | [![SourceBook in the redesigned Hermes Desktop, light](docs/screenshots/redesign-workspace-light.png)](docs/screenshots/redesign-workspace-light.png) |
+
 ## Inside SourceBook
 
 | Passage Inspector | Claim Ledger & Contradictions |

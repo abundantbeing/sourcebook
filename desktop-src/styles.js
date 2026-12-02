@@ -2995,6 +2995,226 @@ export const CSS = `
     animation: none !important;
   }
 }
+
+:root[data-shell='portal'] .sb-root {
+  --sb-bg: var(--portal-page-background, var(--portal-surface-stage, var(--ui-bg-chrome)));
+  --sb-sidebar: var(--portal-sidebar-background, var(--ui-bg-sidebar));
+  --sb-surface: var(--portal-surface-collection, var(--portal-surface-card, var(--ui-bg-elevated)));
+  --sb-subtle: var(--portal-surface-field, var(--ui-bg-quinary));
+  --sb-hover: var(--portal-surface-control-hover, var(--portal-surface-row-hover, var(--ui-bg-quaternary)));
+  --sb-accent-soft: var(--portal-surface-brand-selected, color-mix(in srgb, var(--ui-accent) 16%, transparent));
+  --sb-accent-border: color-mix(in srgb, var(--portal-text-brand, var(--ui-accent)) 48%, transparent);
+  --sb-ok: var(--portal-status-online, #2da44e);
+  --sb-warn: var(--portal-status-pending, #d29922);
+  --sb-bad: var(--portal-text-danger, var(--destructive, #cf222e));
+  font-family: var(--portal-font-body, inherit);
+  font-size: var(--portal-type-body-size, 0.875rem);
+  letter-spacing: var(--portal-tracking-ui, 0.01em);
+  background: var(--sb-bg);
+}
+
+:root[data-shell='portal'] .sb-mono {
+  font-family: var(--portal-font-mono, var(--font-mono, ui-monospace, monospace));
+}
+
+:root[data-shell='portal'] .sb-brand {
+  font-family: var(--portal-font-display, var(--portal-font-body, inherit));
+  letter-spacing: var(--portal-tracking-display, -0.01em);
+  font-size: 15px;
+  text-transform: uppercase;
+}
+
+:root[data-shell='portal'] .sb-topbar {
+  background: var(--portal-sidebar-panel-background, var(--portal-sidebar-background, var(--sb-sidebar)));
+  border-bottom-color: var(--portal-stroke-edge, var(--ui-stroke-tertiary));
+}
+
+:root[data-shell='portal'] .sb-pane-left,
+:root[data-shell='portal'] .sb-pane-right,
+:root[data-shell='portal'] .sb-inspector {
+  background: var(--portal-sidebar-panel-background, var(--portal-sidebar-background, var(--sb-sidebar)));
+  border-color: var(--portal-stroke-edge, var(--ui-stroke-tertiary));
+}
+
+:root[data-shell='portal'] .sb-pane-title {
+  font-size: var(--portal-type-caption-size, 0.625rem);
+  letter-spacing: var(--portal-tracking-caption, 0.06em);
+}
+
+:root[data-shell='portal'] .sb-kind-tag,
+:root[data-shell='portal'] .sb-cite,
+:root[data-shell='portal'] .sb-verdict {
+  border-radius: var(--portal-radius-chip, 2px);
+  letter-spacing: var(--portal-tracking-chip, 0.04em);
+}
+
+:root[data-shell='portal'] .sb-btn,
+:root[data-shell='portal'] .sb-nb-select,
+:root[data-shell='portal'] .sb-input,
+:root[data-shell='portal'] .sb-select,
+:root[data-shell='portal'] .sb-seg,
+:root[data-shell='portal'] .sb-seg-btn,
+:root[data-shell='portal'] .sb-cov-meter,
+:root[data-shell='portal'] .sb-brand-mark,
+:root[data-shell='portal'] .sb-chip-q,
+:root[data-shell='portal'] .sb-qz-step {
+  border-radius: var(--portal-radius-control, 3px);
+}
+
+:root[data-shell='portal'] .sb-btn {
+  background: var(--portal-surface-control, transparent);
+  border-color: var(--portal-stroke-control, var(--ui-stroke-secondary));
+}
+:root[data-shell='portal'] .sb-btn:hover:not(:disabled) {
+  background: var(--portal-surface-control-hover, var(--sb-hover));
+}
+:root[data-shell='portal'] .sb-btn:active:not(:disabled) {
+  background: var(--portal-surface-control-pressed, var(--sb-hover));
+}
+:root[data-shell='portal'] .sb-btn-ghost {
+  background: transparent;
+  border-color: transparent;
+}
+:root[data-shell='portal'] .sb-btn-primary {
+  background: var(--portal-surface-brand, var(--ui-accent));
+  border-color: var(--portal-surface-brand, var(--ui-accent));
+  color: var(--portal-text-on-brand, #ffffff);
+}
+:root[data-shell='portal'] .sb-btn-primary:hover:not(:disabled) {
+  background: var(--portal-surface-brand-hover, var(--ui-accent));
+  color: var(--portal-text-on-brand, #ffffff);
+}
+:root[data-shell='portal'] .sb-btn[data-active="true"] {
+  background: var(--portal-surface-brand-selected, var(--sb-accent-soft));
+  border-color: var(--sb-accent-border);
+  color: var(--portal-text-brand, var(--ui-accent));
+}
+
+:root[data-shell='portal'] .sb-input,
+:root[data-shell='portal'] .sb-select {
+  background: var(--portal-surface-field, var(--sb-subtle));
+  border-color: var(--portal-stroke-field, var(--ui-stroke-secondary));
+}
+
+:root[data-shell='portal'] .sb-nb-select,
+:root[data-shell='portal'] .sb-cov-meter {
+  background: var(--portal-surface-chrome, var(--sb-surface));
+  border-color: var(--portal-stroke-control, var(--ui-stroke-secondary));
+}
+:root[data-shell='portal'] .sb-nb-select:hover,
+:root[data-shell='portal'] .sb-cov-meter:hover {
+  background: var(--portal-surface-chrome-hover, var(--sb-hover));
+}
+
+:root[data-shell='portal'] .sb-seg {
+  background: var(--portal-surface-field, var(--sb-subtle));
+  border-color: var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
+}
+:root[data-shell='portal'] .sb-seg-btn[data-active="true"] {
+  background: var(--portal-surface-brand-selected, var(--sb-surface));
+  color: var(--portal-text-primary, var(--ui-text-primary));
+  box-shadow: inset 0 0 0 1px var(--portal-stroke-selected, var(--ui-stroke-secondary));
+}
+
+:root[data-shell='portal'] .sb-btn:focus-visible,
+:root[data-shell='portal'] .sb-nb-select:focus-visible,
+:root[data-shell='portal'] .sb-input:focus-visible {
+  outline: var(--portal-focus-ring-width, 2px) solid var(--portal-focus-ring-color, var(--ui-accent));
+  outline-offset: var(--portal-focus-ring-offset, 1px);
+}
+:root[data-shell='portal'] .sb-composer .sb-textarea:focus-visible {
+  outline: none;
+}
+
+:root[data-shell='portal'] .sb-ledger-row,
+:root[data-shell='portal'] .sb-kpi-strip,
+:root[data-shell='portal'] .sb-table-wrap,
+:root[data-shell='portal'] .sb-art-item,
+:root[data-shell='portal'] .sb-studio-tile,
+:root[data-shell='portal'] .sb-chunk-card,
+:root[data-shell='portal'] .sb-dropzone,
+:root[data-shell='portal'] .sb-dt-kpis,
+:root[data-shell='portal'] .sb-dt-card,
+:root[data-shell='portal'] .sb-audio-stage,
+:root[data-shell='portal'] .sb-pdf-preview-card,
+:root[data-shell='portal'] .sb-sl-editor {
+  border-radius: var(--portal-radius-card, 4px);
+  border-color: var(--portal-stroke-hairline, var(--ui-stroke-secondary));
+}
+
+:root[data-shell='portal'] .sb-briefing,
+:root[data-shell='portal'] .sb-msg-user,
+:root[data-shell='portal'] .sb-msg-assistant,
+:root[data-shell='portal'] .sb-src-row,
+:root[data-shell='portal'] .sb-code-block {
+  border-radius: var(--portal-radius-surface, 6px);
+  border-color: var(--portal-stroke-hairline, var(--ui-stroke-secondary));
+}
+:root[data-shell='portal'] .sb-src-row:hover {
+  background: var(--portal-surface-row-hover, var(--sb-hover));
+}
+:root[data-shell='portal'] .sb-src-row[data-selected="true"] {
+  background: var(--portal-surface-brand-selected, var(--sb-accent-soft));
+  border-color: var(--sb-accent-border);
+}
+
+:root[data-shell='portal'] .sb-modal,
+:root[data-shell='portal'] .sb-model-menu,
+:root[data-shell='portal'] .sb-art-menu,
+:root[data-shell='portal'] .sb-dt-col-menu {
+  border-radius: var(--portal-radius-floating, 8px);
+  background: var(--portal-surface-elevated, var(--ui-bg-elevated));
+  border-color: var(--portal-stroke-floating, var(--ui-stroke-secondary));
+  box-shadow: var(--portal-shadow-floating, 0 12px 32px rgba(0, 0, 0, 0.36));
+}
+:root[data-shell='portal'] .sb-modal-backdrop {
+  background: var(--portal-surface-scrim, rgba(0, 0, 0, 0.5));
+}
+
+:root[data-shell='portal'] .sb-composer {
+  position: relative;
+  overflow: hidden;
+  background: var(--portal-composer-fill, var(--sb-surface));
+  border-color: var(--portal-stroke-hairline, var(--ui-stroke-secondary));
+  border-radius: var(--portal-radius-panel, 9px) var(--portal-radius-panel, 9px) var(--portal-radius-control, 3px) var(--portal-radius-control, 3px);
+  box-shadow: var(--portal-shadow-composer, none);
+  padding-bottom: 12px;
+}
+:root[data-shell='portal'] .sb-composer::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  pointer-events: none;
+  opacity: 0.42;
+  background: linear-gradient(
+    to right,
+    var(--portal-surface-brand, var(--ui-accent)),
+    var(--portal-spectrum-red, #ff4d4d) 84.135%,
+    var(--portal-spectrum-yellow, #ffd43b)
+  );
+  transition: opacity 150ms var(--sb-ease);
+}
+:root[data-shell='portal'] .sb-composer:focus-within {
+  border-color: var(--portal-stroke-control, var(--ui-stroke-secondary));
+}
+:root[data-shell='portal'] .sb-composer:focus-within::after {
+  opacity: 0.88;
+}
+
+:root[data-shell='portal'][data-hermes-glass] .sb-topbar {
+  background: transparent;
+}
+
+@media (pointer: coarse) {
+  :root[data-shell='portal'] .sb-input,
+  :root[data-shell='portal'] .sb-textarea,
+  :root[data-shell='portal'] .sb-select {
+    font-size: var(--portal-type-field-touch-min, 16px);
+  }
+}
 `
 
 export function Styles() {

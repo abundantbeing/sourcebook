@@ -602,6 +602,145 @@ def test_spoken_podcast_interrupt_followup_audio(isolated_data_dir: Path, monkey
     assert sourcebook.store.get_artifact_media_path(nb["id"], art["id"], res["audio_file"]) is not None
 
 
+def test_deep_research_skips_thin_pages(isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import types
+    import sourcebook
+
+    fake_tools = types.ModuleType("tools")
+    fake_safety = types.ModuleType("tools.url_safety")
+    fake_safety.is_safe_url = lambda u: str(u).startswith("https://")
+    monkeypatch.setitem(sys.modules, "tools", fake_tools)
+    monkeypatch.setitem(sys.modules, "tools.url_safety", fake_safety)
+
+    nb = sourcebook.store.create_notebook("Thin Page Lab")
+    monkeypatch.setattr(
+        sourcebook.ingest,
+        "discover_web_sources",
+        lambda q, limit=8, ctx=None: [
+            {"title": "Landing page", "url": "https://example.org/landing", "domain": "example.org", "snippet": "Book a demo"},
+            {"title": "Full study", "url": "https://docs.example.net/study", "domain": "docs.example.net", "snippet": "Results"},
+        ],
+    )
+    bodies = {
+        "https://example.org/landing": "# Landing\n\nBook a demo today.\n",
+        "https://docs.example.net/study": "# Study\n\n" + "Hybrid retrieval improves recall by 31% on local corpora. " * 40,
+    }
+    monkeypatch.setattr(sourcebook.ingest, "extract_url", lambda url, ctx=None: (url, bodies[url], {}))
+
+    res_skim = sourcebook.ingest.deep_research_ingest(nb["id"], "hybrid retrieval recall", depth="quick")
+    assert [i["url"] for i in res_skim["ingested"]] == ["https://docs.example.net/study"]
+    assert "https://example.org/landing" in res_skim["skipped"]
+    assert len(sourcebook.store.list_sources(nb["id"])) == 1
+
+    existing_short = sourcebook.store.add_source(nb["id"], "Saved Short Note", "# Landing\n\nBook a demo today.\n", kind="text")
+    monkeypatch.setattr(
+        sourcebook.ingest,
+        "discover_web_sources",
+        lambda q, limit=8, ctx=None: [
+            {"title": "Mirror Landing", "url": "https://mirror.example.org/landing", "domain": "mirror.example.org", "snippet": "Book a demo"},
+        ],
+    )
+    bodies["https://mirror.example.org/landing"] = "# Landing\n\nBook a demo today.\n"
+    res_dup = sourcebook.ingest.deep_research_ingest(nb["id"], "demo", depth="quick")
+    assert "https://mirror.example.org/landing" in res_dup["skipped"]
+    assert any(s["id"] == existing_short["id"] for s in sourcebook.store.list_sources(nb["id"]))
+
+
+def test_deep_research_parses_data_web_and_filters_offtopic(isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import types
+    import sourcebook
+
+    fake_tools = types.ModuleType("tools")
+    fake_safety = types.ModuleType("tools.url_safety")
+    fake_safety.is_safe_url = lambda u: str(u).startswith("https://")
+    monkeypatch.setitem(sys.modules, "tools", fake_tools)
+    monkeypatch.setitem(sys.modules, "tools.url_safety", fake_safety)
+
+    monkeypatch.setattr(
+        sourcebook.runtime,
+        "dispatch_tool",
+        lambda name, args, ctx=None: json.dumps({
+            "success": True,
+            "data": {
+                "web": [
+                    {
+                        "title": "Enterprise Sales Forecasting Guide",
+                        "url": "https://example.org/sales-forecasting",
+                        "description": "Quarterly quota attainment benchmarks.",
+                    }
+                ]
+            },
+        }),
+    )
+    parsed_hits = sourcebook.ingest.discover_web_sources("enterprise sales forecasting", limit=5)
+    assert len(parsed_hits) == 1
+    assert parsed_hits[0]["url"] == "https://example.org/sales-forecasting"
+
+    nb = sourcebook.store.create_notebook("Discovery Relevance")
+    monkeypatch.setattr(
+        sourcebook.ingest,
+        "discover_web_sources",
+        lambda q, limit=8, ctx=None: [
+            {
+                "title": "Madden NFL Roster Ratings",
+                "url": "https://example.org/madden-nfl",
+                "domain": "example.org",
+                "snippet": "Football simulation stats",
+                "via": "ddg",
+            },
+            {
+                "title": "Enterprise Sales Pipeline Benchmarks",
+                "url": "https://docs.example.net/pipeline",
+                "domain": "docs.example.net",
+                "snippet": "B2B conversion stages",
+                "via": "ddg",
+            },
+        ],
+    )
+    monkeypatch.setattr(
+        sourcebook.ingest,
+        "extract_url",
+        lambda url, ctx=None: (url, "# Pipeline\n\n" + "Enterprise sales conversion rates improve with structured stages. " * 45, {}),
+    )
+    res = sourcebook.ingest.deep_research_ingest(nb["id"], "enterprise sales pipeline", depth="quick")
+    assert res["dropped_offtopic"] >= 1
+    assert [i["url"] for i in res["ingested"]] == ["https://docs.example.net/pipeline"]
+
+    stop_terms = sourcebook.ingest._extract_topic_terms("impact of automation on enterprise sales")
+    assert "of" not in stop_terms and "on" not in stop_terms
+    assert not sourcebook.ingest._term_overlap_ok(
+        stop_terms,
+        {"title": "History of Madden NFL", "snippet": "Sports franchise on consoles", "url": "https://example.org/nfl"},
+    )
+
+    seen_schemas: list[dict[str, Any]] = []
+    monkeypatch.setattr(sourcebook.runtime, "llm_available", lambda ctx=None: True)
+    monkeypatch.setattr(
+        sourcebook.runtime,
+        "complete_json",
+        lambda **kw: (seen_schemas.append(kw["json_schema"]) or {"queries": [f"q{i}" for i in range(8)]}, {}),
+    )
+    planned_8 = sourcebook.ingest.plan_research_queries("enterprise automation", num_queries=8)
+    assert len(planned_8) == 8
+    assert seen_schemas and seen_schemas[0]["properties"]["queries"]["maxItems"] == 8
+
+    monkeypatch.setattr(
+        sourcebook.ingest,
+        "discover_web_sources",
+        lambda q, limit=8, ctx=None: [
+            {
+                "title": "Unrelated Sports Blog",
+                "url": "https://example.org/sports",
+                "domain": "example.org",
+                "snippet": "Basketball scores",
+                "via": "ddg",
+            }
+        ],
+    )
+    with pytest.raises(RuntimeError, match="Deep research discovered no on-topic sources"):
+        sourcebook.ingest.deep_research_ingest(nb["id"], "quantum error correction", depth="quick")
+
+
 def test_deep_research_auto_ingest_and_briefing(isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     import types
     import sourcebook
@@ -626,7 +765,7 @@ def test_deep_research_auto_ingest_and_briefing(isolated_data_dir: Path, monkeyp
         "extract_url",
         lambda url, ctx=None: (
             f"Fetched {url}",
-            f"# Research Paper from {url}\n\nHybrid BM25 and vector retrieval improves recall by 31% while staying local.\n",
+            f"# Research Paper from {url}\n\n" + "Hybrid BM25 and vector retrieval improves recall by 31% while staying local. " * 30 + "\n",
             {},
         ),
     )

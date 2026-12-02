@@ -748,6 +748,12 @@ def discover_web_sources(query: str, *, limit: int = 8, ctx: Any = None) -> list
         raw = runtime.dispatch_tool("web_search", {"query": q, "limit": limit}, ctx=ctx)
         data = json.loads(raw) if isinstance(raw, str) else raw
         items = data.get("results") if isinstance(data, dict) else (data if isinstance(data, list) else [])
+        if not items and isinstance(data, dict):
+            inner = data.get("data")
+            if isinstance(inner, dict):
+                items = inner.get("results") or inner.get("web") or []
+            elif isinstance(inner, list):
+                items = inner
         out: list[dict[str, str]] = []
         for it in items or []:
             if not isinstance(it, dict):
@@ -789,6 +795,7 @@ def discover_web_sources(query: str, *, limit: int = 8, ctx: Any = None) -> list
                 "url": u,
                 "domain": (urlparse(u).hostname or "").replace("www.", ""),
                 "snippet": re.sub(r"\s+", " ", r.get("snippet", "")).strip()[:240],
+                "via": "ddg",
             })
             if len(out) >= limit:
                 break
@@ -797,33 +804,7 @@ def discover_web_sources(query: str, *, limit: int = 8, ctx: Any = None) -> list
     except Exception:
         pass
 
-    try:
-        wiki_url = f"https://en.wikipedia.org/w/rest.php/v1/search/page?q={urllib.parse.quote_plus(q)}&limit={limit}"
-        raw, _, _ = runtime.safe_http_get(
-            wiki_url,
-            headers={"User-Agent": "Hermes-SourceBook/0.1 (+https://github.com/abundantbeing/sourcebook)"},
-            timeout=10.0,
-            max_bytes=256 * 1024,
-        )
-        wdata = json.loads(raw.decode("utf-8", errors="replace"))
-        out = []
-        for page in (wdata.get("pages") or [])[:limit]:
-            key = str(page.get("key") or "").strip()
-            if not key:
-                continue
-            url = f"https://en.wikipedia.org/wiki/{urllib.parse.quote(key, safe='/_()-')}"
-            if not _is_url_safe(url):
-                continue
-            excerpt = re.sub(r"<[^>]+>", "", str(page.get("excerpt") or page.get("description") or "")).strip()
-            out.append({
-                "title": str(page.get("title") or key)[:160],
-                "url": url,
-                "domain": "en.wikipedia.org",
-                "snippet": excerpt[:240],
-            })
-        return out
-    except Exception:
-        return []
+    return []
 
 
 def render_pdf_page_preview(
@@ -945,7 +926,7 @@ def plan_research_queries(
     clean_topic = (topic or "").strip()
     if not clean_topic:
         raise ValueError("Research topic cannot be empty")
-    n = max(2, min(6, int(num_queries)))
+    n = max(2, min(8, int(num_queries)))
 
     fallback = [
         clean_topic,
@@ -964,7 +945,7 @@ def plan_research_queries(
                 "type": "array",
                 "items": {"type": "string"},
                 "minItems": 2,
-                "maxItems": 6,
+                "maxItems": 8,
             }
         },
         "required": ["queries"],
@@ -1001,6 +982,29 @@ def plan_research_queries(
         return fallback
 
 
+_SHORT_TOPIC_STOPWORDS = frozenset({
+    "an", "as", "at", "be", "by", "do", "go", "he", "if", "in", "is", "it",
+    "me", "my", "no", "of", "on", "or", "so", "to", "up", "us", "vs", "we",
+})
+
+
+def _extract_topic_terms(text: str) -> set[str]:
+    terms = {m.group(0).lower() for m in store._NON_CJK_TOKEN_RE.finditer(text or "")}
+    terms.update(store._cjk_tokens(text or "", include_unigrams=False))
+    if not terms:
+        terms.update(store._cjk_tokens(text or "", include_unigrams=True))
+    return terms - store._STOPWORDS - _SHORT_TOPIC_STOPWORDS
+
+
+def _term_overlap_ok(topic_terms: set[str], item: dict[str, str]) -> bool:
+    """True when a discovered hit shares at least one content term with the research topic."""
+    text = f"{item.get('title', '')} {item.get('snippet', '')} {item.get('url', '')}"
+    return bool(_extract_topic_terms(text) & topic_terms)
+
+
+MIN_RESEARCH_WORDS = 300
+
+
 def deep_research_ingest(
     nb: str,
     topic: str,
@@ -1018,28 +1022,37 @@ def deep_research_ingest(
         raise ValueError("Deep Research topic cannot be empty")
 
     depth_key = (depth or "standard").strip().lower()
-    target_sources = {"quick": 5, "standard": 10, "deep": 15}.get(depth_key, 10)
-    num_queries = {"quick": 3, "standard": 4, "deep": 5}.get(depth_key, 4)
+    target_sources = {"quick": 5, "standard": 10, "deep": 25}.get(depth_key, 10)
+    num_queries = {"quick": 3, "standard": 4, "deep": 8}.get(depth_key, 4)
+    hits_per_query = {"quick": 8, "standard": 8, "deep": 12}.get(depth_key, 8)
 
     if progress:
         progress(f"Planning {num_queries} complementary research queries...", 10)
     queries = plan_research_queries(clean_topic, num_queries=num_queries, provider=provider, model=model, ctx=ctx)
 
-    # Multi-query discovery & deduplication with cross-query frequency boost + domain diversity
-    existing_origins = {str(s.get("origin") or "").strip().rstrip("/").lower() for s in store.list_sources(nb)}
+    existing_sources = store.list_sources(nb)
+    existing_origins = {str(s.get("origin") or "").strip().rstrip("/").lower() for s in existing_sources}
+    known_source_ids = {s["id"] for s in existing_sources}
+    topic_terms = _extract_topic_terms(clean_topic)
     candidates: dict[str, dict[str, Any]] = {}
+    discovery_errors: list[str] = []
+    dropped_offtopic = 0
     for qi, q in enumerate(queries, start=1):
         if progress:
             pct = 14 + int(22 * (qi / max(1, len(queries))))
             progress(f"Searching ({qi}/{len(queries)}): {q[:60]}...", pct)
         try:
-            hits = discover_web_sources(q, limit=8, ctx=ctx)
-        except Exception:
+            hits = discover_web_sources(q, limit=hits_per_query, ctx=ctx)
+        except Exception as exc:
+            discovery_errors.append(f"{q[:60]}: {str(exc)[:120]}")
             hits = []
         for rank, item in enumerate(hits):
             url = (item.get("url") or "").strip()
             canon = url.rstrip("/").lower()
             if not url or not _is_url_safe(url) or canon in existing_origins:
+                continue
+            if item.get("via") == "ddg" and topic_terms and not _term_overlap_ok(topic_terms, item):
+                dropped_offtopic += 1
                 continue
             rec = candidates.get(canon)
             if rec is None:
@@ -1055,6 +1068,15 @@ def deep_research_ingest(
                 if q not in rec["queries"]:
                     rec["queries"].append(q)
 
+    if not candidates:
+        detail = f"; {dropped_offtopic} off-topic hit(s) rejected" if dropped_offtopic else ""
+        if discovery_errors:
+            detail += f"; query errors: {'; '.join(discovery_errors[:3])}"
+        raise RuntimeError(
+            "Deep research discovered no on-topic sources" + detail +
+            ". Check the Hermes web_search provider, or add sources explicitly with /sourcebook add."
+        )
+
     # Rank candidates preferring multi-query corroboration + domain diversity
     ranked = sorted(candidates.values(), key=lambda c: (-c["hits"], c["best_rank"]))
     selected: list[dict[str, Any]] = []
@@ -1065,7 +1087,7 @@ def deep_research_ingest(
             continue
         domain_counts[dom] = domain_counts.get(dom, 0) + 1
         selected.append(cand)
-        if len(selected) >= target_sources + 4:  # small buffer in case a URL fails to extract
+        if len(selected) >= target_sources * 2:
             break
 
     ingested: list[dict[str, Any]] = []
@@ -1079,6 +1101,17 @@ def deep_research_ingest(
             progress(f"Ingesting source {len(ingested) + 1}/{target_sources}: {item.get('domain') or item['url'][:48]}...", pct)
         try:
             src = ingest_url(nb, item["url"], title=item.get("title") or None, ctx=ctx)
+            is_existing = src["id"] in known_source_ids
+            if int(src.get("word_count") or 0) < MIN_RESEARCH_WORDS:
+                if not is_existing:
+                    store.delete_source(nb, src["id"])
+                errors.append(f"{item.get('domain') or item['url']}: too thin ({src.get('word_count', 0)} words)")
+                skipped.append(item["url"])
+                continue
+            if is_existing:
+                skipped.append(item["url"])
+                continue
+            known_source_ids.add(src["id"])
             ingested.append({
                 "id": src["id"],
                 "title": src["title"],
@@ -1097,6 +1130,8 @@ def deep_research_ingest(
         "target_sources": target_sources,
         "queries": queries,
         "discovered_count": len(candidates),
+        "dropped_offtopic": dropped_offtopic,
+        "discovery_errors": discovery_errors[:5],
         "ingested": ingested,
         "skipped": skipped,
         "errors": errors[:8],

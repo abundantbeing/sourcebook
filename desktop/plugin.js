@@ -1391,6 +1391,7 @@ var CSS = `
 }
 .sb-composer-controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   min-width: 0;
@@ -1407,7 +1408,7 @@ var CSS = `
   align-items: center;
   gap: 5px;
   min-width: 0;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
 }
 .sb-composer-lbl {
   font-size: 11px;

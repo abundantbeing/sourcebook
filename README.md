@@ -153,7 +153,7 @@ flowchart LR
 
 - **Local storage:** Every notebook lives inside `<HERMES_HOME>/plugin-data/sourcebook/notebooks/<nb_id>/` using SQLite WAL mode with FTS5 full-text search, local semantic vectors, and structured claim indexing, resolved dynamically so multi-profile gateways stay isolated.
 - **Safe outbound handling:** Every passage passed to a model runs through `agent.redact`, URL ingestion validates addresses against `tools.url_safety`, and local path syncing checks `agent.file_safety`.
-- **SDK boundary:** The Desktop bundle imports strictly `@hermes/plugin-sdk`, `react`, and `react/jsx-runtime`, using native Hermes theme variables (`--ui-bg-chrome`, `--ui-bg-sidebar`, `--ui-bg-elevated`, `--ui-accent`).
+- **SDK boundary:** The Desktop bundle imports strictly `@hermes/plugin-sdk`, `react`, and `react/jsx-runtime`, using native Hermes theme variables (`--ui-bg-chrome`, `--ui-bg-sidebar`, `--ui-bg-elevated`, `--ui-accent`), and in the redesigned Desktop the redesign's own design tokens (`--portal-*`) under its documented `html[data-shell='portal']` gate. It names no app-internal markup.
 
 ## Privacy & disclosure
 

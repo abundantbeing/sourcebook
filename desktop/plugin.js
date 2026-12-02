@@ -14287,6 +14287,7 @@ var plugin_default = {
     const externalState = typeof sdk.atom === "function" ? sdk.atom({ title: "", dueCards: 0, nbId: "", pendingJump: null }) : null;
     ctx.register({
       id: "page",
+      title: "SourceBook",
       area: sdk.ROUTES_AREA,
       data: { path: ROUTE },
       render: () => /* @__PURE__ */ jsx22(SourceBookWorkspace, { ctx, externalState })

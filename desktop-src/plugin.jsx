@@ -55,6 +55,7 @@ export default {
 
     ctx.register({
       id: 'page',
+      title: 'SourceBook',
       area: sdk.ROUTES_AREA,
       data: { path: ROUTE },
       render: () => <SourceBookWorkspace ctx={ctx} externalState={externalState} />

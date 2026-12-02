@@ -72,7 +72,7 @@ def _http_err(exc: Exception) -> HTTPException:
 
 @router.get("/ping")
 async def ping() -> dict[str, Any]:
-    return {"ok": True, "plugin": "sourcebook", "version": "0.1.1", "llm": runtime.llm_available()}
+    return {"ok": True, "plugin": "sourcebook", "version": "0.1.2", "llm": runtime.llm_available()}
 
 
 @router.get("/capabilities")

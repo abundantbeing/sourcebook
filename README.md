@@ -21,12 +21,13 @@
 
 ![SourceBook workspace running in Hermes Desktop (dark theme): Sources rail, cited Grounded Chat, and 8-format Studio](docs/screenshots/workspace-chat.png)
 
-All screenshots show SourceBook running inside Hermes Desktop. SourceBook adopts your active Hermes theme automatically across both dark and light modes.
+All screenshots show SourceBook running inside Hermes Desktop. SourceBook adopts your active Hermes theme automatically across both dark and light modes, in the classic look and in the redesign.
 
 ![SourceBook workspace running in Hermes Desktop (light theme)](docs/screenshots/workspace-light.png)
 
 ## What you get
 
+- **Works in both Hermes Desktops.** The classic look and the redesign: SourceBook sees which one you're running and takes its surfaces, type and shapes. Same plugin, nothing to switch.
 - **Works with any Hermes model.** Opens Hermes Desktop's native `ModelCatalogMenu` directly in the topbar so you can pick from every authenticated provider and model in your Hermes agent (OpenRouter, Anthropic, OpenAI/Codex, Claude Subscription, xAI, Qwen, Gemini, MiniMax, Ollama, LM Studio, custom endpoints) or stay on `Auto (Active Hermes)`. A 3-tier JSON compatibility ladder (`json_schema`, `json_mode`, and plain text JSON extraction) keeps structured Studio generation reliable across every provider.
 - **Hybrid, Exact, Regex, and Exhaustive Multi-Pass Retrieval.** Combines SQLite FTS5 BM25 keyword ranking, literal phrase/title boosting, and local semantic vectors via Reciprocal Rank Fusion (RRF), plus **Deep Find** multi-pass scanning across 40–200+ document notebooks, **Exact / Regex** passage lookup with zero random fallbacks, per-query **Source Scoping**, and instant source sidebar filtering.
 - **Multi-format ingestion, YouTube, local folders (up to 200 files per sync), and Deep Research Auto-Ingest.** Drag and drop PDF (with PyMuPDF/pdfplumber/pypdf, automatic vision OCR on scanned pages, and **visual PDF page previews** with cited-sentence highlight boxes inside the Passage Inspector), DOCX (stdlib XML fallback included), Markdown, code, CSV/TSV, JSON, HTML, audio/video, images, or web and YouTube URLs (timestamped transcripts with video jump links). Sync local folders, Obsidian vaults, or Git repos directly from disk, refresh linked files or URLs in place, or open **Discover → Deep Research** to expand a topic into complementary web queries, deduplicate and auto-ingest 5–15 primary sources, and synthesize a cited Deep Research Briefing automatically.

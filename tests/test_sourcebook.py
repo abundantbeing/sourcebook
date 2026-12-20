@@ -755,6 +755,23 @@ def test_deep_research_parses_data_web_and_filters_offtopic(isolated_data_dir: P
         {"title": "History of Madden NFL", "snippet": "Sports franchise on consoles", "url": "https://example.org/nfl"},
     )
 
+    question_terms = sourcebook.ingest._extract_topic_terms("Does quantum error correction scale?")
+    assert "doe" not in question_terms
+    assert not sourcebook.ingest._term_overlap_ok(
+        question_terms,
+        {"title": "Does Madden NFL run on consoles?", "snippet": "Football only", "url": "https://example.org/nfl"},
+    )
+
+    cjk_terms = sourcebook.ingest._extract_topic_terms("茶")
+    assert sourcebook.ingest._term_overlap_ok(
+        cjk_terms,
+        {"title": "中国茶文化", "snippet": "日本茶の歴史と効能", "url": "https://example.org/cha"},
+    )
+    assert not sourcebook.ingest._term_overlap_ok(
+        cjk_terms,
+        {"title": "中国文化", "snippet": "日本の歴史", "url": "https://example.org/x"},
+    )
+
     seen_schemas: list[dict[str, Any]] = []
     monkeypatch.setattr(sourcebook.runtime, "llm_available", lambda ctx=None: True)
     monkeypatch.setattr(

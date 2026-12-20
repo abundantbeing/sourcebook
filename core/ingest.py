@@ -1000,6 +1000,7 @@ def _singular_variant(tok: str) -> str:
 
 def _extract_topic_terms(text: str) -> set[str]:
     terms = {m.group(0).lower() for m in store._NON_CJK_TOKEN_RE.finditer(text or "")}
+    terms -= store._STOPWORDS | _SHORT_TOPIC_STOPWORDS
     terms.update({_singular_variant(t) for t in terms})
     terms.update(store._cjk_tokens(text or "", include_unigrams=False))
     if not terms:
@@ -1010,7 +1011,10 @@ def _extract_topic_terms(text: str) -> set[str]:
 def _term_overlap_ok(topic_terms: set[str], item: dict[str, str]) -> bool:
     """True when a discovered hit shares at least one content term with the research topic."""
     text = f"{item.get('title', '')} {item.get('snippet', '')} {item.get('url', '')}"
-    return bool(_extract_topic_terms(text) & topic_terms)
+    hit_terms = _extract_topic_terms(text)
+    if any(len(t) == 1 and store._CJK_RUN_RE.fullmatch(t) for t in topic_terms):
+        hit_terms.update(ch for run in store._CJK_RUN_RE.findall(text) for ch in run)
+    return bool(hit_terms & topic_terms)
 
 
 MIN_RESEARCH_WORDS = 300

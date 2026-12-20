@@ -21,12 +21,13 @@
 
 ![SourceBook workspace running in Hermes Desktop (dark theme): Sources rail, cited Grounded Chat, and 8-format Studio](docs/screenshots/workspace-chat.png)
 
-All screenshots show SourceBook running inside Hermes Desktop. SourceBook adopts your active Hermes theme automatically across both dark and light modes.
+All screenshots show SourceBook running inside Hermes Desktop. SourceBook adopts your active Hermes theme automatically across both dark and light modes, in the classic look and in the redesign.
 
 ![SourceBook workspace running in Hermes Desktop (light theme)](docs/screenshots/workspace-light.png)
 
 ## What you get
 
+- **Works in both Hermes Desktops.** The classic look and the redesign: SourceBook sees which one you're running and takes its surfaces, type and shapes. Same plugin, nothing to switch.
 - **Works with any Hermes model.** Opens Hermes Desktop's native `ModelCatalogMenu` directly in the topbar so you can pick from every authenticated provider and model in your Hermes agent (OpenRouter, Anthropic, OpenAI/Codex, Claude Subscription, xAI, Qwen, Gemini, MiniMax, Ollama, LM Studio, custom endpoints) or stay on `Auto (Active Hermes)`. A 3-tier JSON compatibility ladder (`json_schema`, `json_mode`, and plain text JSON extraction) keeps structured Studio generation reliable across every provider.
 - **Hybrid, Exact, Regex, and Exhaustive Multi-Pass Retrieval.** Combines SQLite FTS5 BM25 keyword ranking, literal phrase/title boosting, and local semantic vectors via Reciprocal Rank Fusion (RRF), plus **Deep Find** multi-pass scanning across 40–200+ document notebooks, **Exact / Regex** passage lookup with zero random fallbacks, per-query **Source Scoping**, and instant source sidebar filtering.
 - **Multi-format ingestion, YouTube, local folders (up to 200 files per sync), and Deep Research Auto-Ingest.** Drag and drop PDF (with PyMuPDF/pdfplumber/pypdf, automatic vision OCR on scanned pages, and **visual PDF page previews** with cited-sentence highlight boxes inside the Passage Inspector), DOCX (stdlib XML fallback included), Markdown, code, CSV/TSV, JSON, HTML, audio/video, images, or web and YouTube URLs (timestamped transcripts with video jump links). Sync local folders, Obsidian vaults, or Git repos directly from disk, refresh linked files or URLs in place, or open **Discover → Deep Research** to expand a topic into complementary web queries, deduplicate and auto-ingest 5–15 primary sources, and synthesize a cited Deep Research Briefing automatically.
@@ -38,6 +39,14 @@ All screenshots show SourceBook running inside Hermes Desktop. SourceBook adopts
 - **Adaptive multi-size & split-screen desktop workspace.** Uses container-aware responsive breakpoints so SourceBook scales cleanly from narrow split panes (`320px+`) and short horizontal splits to ultrawide 4K monitors (`2200px+`). Narrow panes switch into a single-focus `Sources | Workspace | Studio` view with a full-width Passage Inspector; half-screen splits tuck Sources into an on-demand slide-over drawer with a live count badge; desktop and ultrawide windows offer fluid collapsible left/right rails and a centered `920px` reading column.
 - **Works in chat everywhere.** Bind any Hermes session with `/sourcebook use <nb_id>` across Desktop, CLI, Telegram, Discord, or Slack, pin models with `/sourcebook model`, sync folders with `/sourcebook sync`, or launch automated web synthesis with `/sourcebook research <nb_id> <topic>`.
 - **Local extractive fallback.** When no external model provider is configured, SourceBook still answers questions and generates all eight Studio formats locally from your indexed chunks, labeled clearly as `Local extractive`.
+
+## In the redesigned Desktop
+
+SourceBook fits itself to whichever Hermes Desktop you run. In the redesign it takes the redesign's own surfaces, type and sharper shapes, sits inside its workspace frame, and keeps the composer's spectrum edge; switch back to the classic look and it looks as it always has.
+
+| Dark | Light |
+| --- | --- |
+| [![SourceBook in the redesigned Hermes Desktop, dark](docs/screenshots/redesign-workspace-dark.png)](docs/screenshots/redesign-workspace-dark.png) | [![SourceBook in the redesigned Hermes Desktop, light](docs/screenshots/redesign-workspace-light.png)](docs/screenshots/redesign-workspace-light.png) |
 
 ## Inside SourceBook
 
@@ -144,7 +153,7 @@ flowchart LR
 
 - **Local storage:** Every notebook lives inside `<HERMES_HOME>/plugin-data/sourcebook/notebooks/<nb_id>/` using SQLite WAL mode with FTS5 full-text search, local semantic vectors, and structured claim indexing, resolved dynamically so multi-profile gateways stay isolated.
 - **Safe outbound handling:** Every passage passed to a model runs through `agent.redact`, URL ingestion validates addresses against `tools.url_safety`, and local path syncing checks `agent.file_safety`.
-- **SDK boundary:** The Desktop bundle imports strictly `@hermes/plugin-sdk`, `react`, and `react/jsx-runtime`, using native Hermes theme variables (`--ui-bg-chrome`, `--ui-bg-sidebar`, `--ui-bg-elevated`, `--ui-accent`).
+- **SDK boundary:** The Desktop bundle imports strictly `@hermes/plugin-sdk`, `react`, and `react/jsx-runtime`, using native Hermes theme variables (`--ui-bg-chrome`, `--ui-bg-sidebar`, `--ui-bg-elevated`, `--ui-accent`), and in the redesigned Desktop the redesign's own design tokens (`--portal-*`) under its documented `html[data-shell='portal']` gate. It names no app-internal markup.
 
 ## Privacy & disclosure
 

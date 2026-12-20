@@ -988,8 +988,19 @@ _SHORT_TOPIC_STOPWORDS = frozenset({
 })
 
 
+def _singular_variant(tok: str) -> str:
+    if len(tok) > 4 and tok.endswith("ies"):
+        return tok[:-3] + "y"
+    if len(tok) > 4 and tok.endswith(("sses", "xes", "ches", "shes", "zes")):
+        return tok[:-2]
+    if len(tok) > 3 and tok.endswith("s") and not tok.endswith(("ss", "us", "is")):
+        return tok[:-1]
+    return tok
+
+
 def _extract_topic_terms(text: str) -> set[str]:
     terms = {m.group(0).lower() for m in store._NON_CJK_TOKEN_RE.finditer(text or "")}
+    terms.update({_singular_variant(t) for t in terms})
     terms.update(store._cjk_tokens(text or "", include_unigrams=False))
     if not terms:
         terms.update(store._cjk_tokens(text or "", include_unigrams=True))
@@ -1003,6 +1014,19 @@ def _term_overlap_ok(topic_terms: set[str], item: dict[str, str]) -> bool:
 
 
 MIN_RESEARCH_WORDS = 300
+
+
+def _research_length(nb: str, src: dict[str, Any]) -> int:
+    """Whitespace word count, plus half the CJK characters (spaceless scripts read as one word)."""
+    words = int(src.get("word_count") or 0)
+    if words >= MIN_RESEARCH_WORDS:
+        return words
+    try:
+        text = store.get_source_text(nb, src["id"]).get("text") or ""
+    except Exception:
+        return words
+    cjk_chars = sum(len(run) for run in store._CJK_RUN_RE.findall(text))
+    return words + cjk_chars // 2
 
 
 def deep_research_ingest(
@@ -1102,7 +1126,7 @@ def deep_research_ingest(
         try:
             src = ingest_url(nb, item["url"], title=item.get("title") or None, ctx=ctx)
             is_existing = src["id"] in known_source_ids
-            if int(src.get("word_count") or 0) < MIN_RESEARCH_WORDS:
+            if _research_length(nb, src) < MIN_RESEARCH_WORDS:
                 if not is_existing:
                     store.delete_source(nb, src["id"])
                 errors.append(f"{item.get('domain') or item['url']}: too thin ({src.get('word_count', 0)} words)")

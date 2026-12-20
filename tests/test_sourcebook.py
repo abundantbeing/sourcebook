@@ -646,6 +646,48 @@ def test_deep_research_skips_thin_pages(isolated_data_dir: Path, monkeypatch: py
     assert any(s["id"] == existing_short["id"] for s in sourcebook.store.list_sources(nb["id"]))
 
 
+def test_deep_research_keeps_long_cjk_pages(isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import types
+    import sourcebook
+
+    fake_safety = types.ModuleType("tools.url_safety")
+    fake_safety.is_safe_url = lambda u: str(u).startswith("https://")
+    monkeypatch.setitem(sys.modules, "tools", types.ModuleType("tools"))
+    monkeypatch.setitem(sys.modules, "tools.url_safety", fake_safety)
+
+    nb = sourcebook.store.create_notebook("CJK Lab")
+    monkeypatch.setattr(
+        sourcebook.ingest,
+        "discover_web_sources",
+        lambda q, limit=8, ctx=None: [
+            {"title": "検索 入門", "url": "https://example.jp/article", "domain": "example.jp", "snippet": "検索"},
+        ],
+    )
+    body = "# 検索入門\n\n" + "検索システムは文書を索引化して関連する結果を高速に返します。" * 100
+    monkeypatch.setattr(sourcebook.ingest, "extract_url", lambda url, ctx=None: (url, body, {}))
+    res = sourcebook.ingest.deep_research_ingest(nb["id"], "検索", depth="quick")
+    assert [i["url"] for i in res["ingested"]] == ["https://example.jp/article"]
+    assert len(sourcebook.store.list_sources(nb["id"])) == 1
+
+
+def test_topic_overlap_normalizes_plurals() -> None:
+    import sourcebook
+
+    terms = sourcebook.ingest._extract_topic_terms("databases")
+    assert sourcebook.ingest._term_overlap_ok(
+        terms,
+        {"title": "Database internals", "snippet": "A guide to relational database engines", "url": "https://example.org/database-internals"},
+    )
+    assert sourcebook.ingest._term_overlap_ok(
+        sourcebook.ingest._extract_topic_terms("database"),
+        {"title": "Databases explained", "snippet": "", "url": "https://example.org/x"},
+    )
+    assert not sourcebook.ingest._term_overlap_ok(
+        terms,
+        {"title": "History of Madden NFL", "snippet": "", "url": "https://example.org/nfl"},
+    )
+
+
 def test_deep_research_parses_data_web_and_filters_offtopic(isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     import types
     import sourcebook

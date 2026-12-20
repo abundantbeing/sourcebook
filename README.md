@@ -133,7 +133,7 @@ Registered Hermes agent tools:
 - `sourcebook_save_note`: save a cited Markdown note into a notebook
 - `sourcebook_studio`: generate any of the eight Studio formats (`report`, `audio`, `mindmap`, `flashcards`, `quiz`, `table`, `infographic`, `slides`) with configurable `duration`, `target_minutes`, `depth`, `difficulty`, and `count`
 - `sourcebook_analyze_data`: compute exact column profiles and chart series for CSV, TSV, JSON, or Markdown tables
-- `sourcebook_deep_research`: run multi-query web discovery, deduplicated auto-ingestion, and cited Deep Research Briefing synthesis. Depth `quick`, `standard` or `deep` targets 5, 10 or 25 sources; pages under 300 words are skipped
+- `sourcebook_deep_research`: run multi-query web discovery, deduplicated auto-ingestion, and cited Deep Research Briefing synthesis. Depth `quick`, `standard` or `deep` targets 5, 10 or 25 sources; pages under 300 words (CJK characters count as half a word) are skipped
 
 ## How it works
 

@@ -762,6 +762,13 @@ def test_deep_research_parses_data_web_and_filters_offtopic(isolated_data_dir: P
         {"title": "Does Madden NFL run on consoles?", "snippet": "Football only", "url": "https://example.org/nfl"},
     )
 
+    go_terms = sourcebook.ingest._extract_topic_terms("Go vs Rust")
+    assert "go" in go_terms and "rust" in go_terms and "vs" not in go_terms
+    assert sourcebook.ingest._term_overlap_ok(
+        go_terms,
+        {"title": "The Go Programming Language", "snippet": "Documentation", "url": "https://go.dev/doc/"},
+    )
+
     cjk_terms = sourcebook.ingest._extract_topic_terms("茶")
     assert sourcebook.ingest._term_overlap_ok(
         cjk_terms,

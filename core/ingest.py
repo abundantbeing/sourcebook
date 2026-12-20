@@ -983,7 +983,7 @@ def plan_research_queries(
 
 
 _SHORT_TOPIC_STOPWORDS = frozenset({
-    "an", "as", "at", "be", "by", "do", "go", "he", "if", "in", "is", "it",
+    "an", "as", "at", "be", "by", "do", "he", "if", "in", "is", "it",
     "me", "my", "no", "of", "on", "or", "so", "to", "up", "us", "vs", "we",
 })
 

@@ -549,6 +549,7 @@ export function StudioPanel({
                       <option value="German">German</option>
                       <option value="Japanese">Japanese</option>
                       <option value="Portuguese">Portuguese</option>
+                      <option value="Farsi">Farsi</option>
                     </select>
                   </label>
                 </div>

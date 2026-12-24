@@ -20,6 +20,7 @@ VOICE_PAIRS: dict[str, tuple[str, str]] = {
     "german": ("de-DE-ConradNeural", "de-DE-KatjaNeural"),
     "japanese": ("ja-JP-KeitaNeural", "ja-JP-NanamiNeural"),
     "portuguese": ("pt-BR-AntonioNeural", "pt-BR-FranciscaNeural"),
+    "farsi": ("fa-IR-DilaraNeural", "fa-IR-FaridNeural"),
 }
 
 
@@ -125,7 +126,12 @@ def synthesize_dialogue_with_engine(
     if not turns:
         return None, "browser"
 
-    hermes_mp3 = _synth_via_hermes_tts(turns, ctx=ctx, progress=progress)
+    lang_key = (language or "english").strip().lower()
+    # Use Edge's two-voice pair for Farsi; the Hermes tier uses the global
+    # TTS voice (often English) and cannot pick a per-turn voice here.
+    hermes_mp3 = None
+    if lang_key not in {"farsi", "persian"}:
+        hermes_mp3 = _synth_via_hermes_tts(turns, ctx=ctx, progress=progress)
     if hermes_mp3:
         return hermes_mp3, "hermes_tts"
 

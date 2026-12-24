@@ -25,7 +25,7 @@ const DECK_THEMES = [
   { id: 'paper', label: 'Paper' }
 ]
 
-const LANGUAGES = ['English', 'Spanish', 'French', 'German', 'Japanese', 'Portuguese', 'Chinese', 'Korean', 'Italian']
+const LANGUAGES = ['English', 'Spanish', 'French', 'German', 'Japanese', 'Portuguese', 'Farsi', 'Chinese', 'Korean', 'Italian']
 
 const SLIDE_LAYOUTS = ['title', 'stat', 'bento', 'comparison', 'timeline', 'two-col', 'bullets', 'quote', 'image-left', 'image-full', 'closing']
 

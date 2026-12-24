@@ -6609,7 +6609,7 @@ var DECK_THEMES = [
   { id: "midnight", label: "Midnight" },
   { id: "paper", label: "Paper" }
 ];
-var LANGUAGES = ["English", "Spanish", "French", "German", "Japanese", "Portuguese", "Chinese", "Korean", "Italian"];
+var LANGUAGES = ["English", "Spanish", "French", "German", "Japanese", "Portuguese", "Farsi", "Chinese", "Korean", "Italian"];
 var SLIDE_LAYOUTS = ["title", "stat", "bento", "comparison", "timeline", "two-col", "bullets", "quote", "image-left", "image-full", "closing"];
 function SlideDeckModal({
   open,
@@ -7247,7 +7247,7 @@ function StudioCustomizeModal({
           ] }),
           /* @__PURE__ */ jsxs7("label", { className: "sb-field", children: [
             /* @__PURE__ */ jsx9("span", { className: "sb-label", children: "Language" }),
-            /* @__PURE__ */ jsx9("select", { className: "sb-select", value: language, onChange: (e) => setLanguage(e.target.value), children: ["English", "Spanish", "French", "German", "Japanese", "Portuguese"].map((l) => /* @__PURE__ */ jsx9("option", { value: l, children: l }, l)) })
+            /* @__PURE__ */ jsx9("select", { className: "sb-select", value: language, onChange: (e) => setLanguage(e.target.value), children: ["English", "Spanish", "French", "German", "Japanese", "Portuguese", "Farsi"].map((l) => /* @__PURE__ */ jsx9("option", { value: l, children: l }, l)) })
           ] })
         ] })
       ] }) : null,
@@ -7262,7 +7262,7 @@ function StudioCustomizeModal({
         ] }),
         /* @__PURE__ */ jsxs7("label", { className: "sb-field", children: [
           /* @__PURE__ */ jsx9("span", { className: "sb-label", children: "Language" }),
-          /* @__PURE__ */ jsx9("select", { className: "sb-select", value: language, onChange: (e) => setLanguage(e.target.value), children: ["English", "Spanish", "French", "German", "Japanese", "Portuguese"].map((l) => /* @__PURE__ */ jsx9("option", { value: l, children: l }, l)) })
+          /* @__PURE__ */ jsx9("select", { className: "sb-select", value: language, onChange: (e) => setLanguage(e.target.value), children: ["English", "Spanish", "French", "German", "Japanese", "Portuguese", "Farsi"].map((l) => /* @__PURE__ */ jsx9("option", { value: l, children: l }, l)) })
         ] })
       ] }) : null,
       kind === "mindmap" ? /* @__PURE__ */ jsxs7("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }, children: [
@@ -7272,7 +7272,7 @@ function StudioCustomizeModal({
         ] }),
         /* @__PURE__ */ jsxs7("label", { className: "sb-field", children: [
           /* @__PURE__ */ jsx9("span", { className: "sb-label", children: "Language" }),
-          /* @__PURE__ */ jsx9("select", { className: "sb-select", value: language, onChange: (e) => setLanguage(e.target.value), children: ["English", "Spanish", "French", "German", "Japanese", "Portuguese"].map((l) => /* @__PURE__ */ jsx9("option", { value: l, children: l }, l)) })
+          /* @__PURE__ */ jsx9("select", { className: "sb-select", value: language, onChange: (e) => setLanguage(e.target.value), children: ["English", "Spanish", "French", "German", "Japanese", "Portuguese", "Farsi"].map((l) => /* @__PURE__ */ jsx9("option", { value: l, children: l }, l)) })
         ] })
       ] }) : null,
       kind === "flashcards" || kind === "quiz" ? /* @__PURE__ */ jsxs7("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }, children: [
@@ -7286,7 +7286,7 @@ function StudioCustomizeModal({
         ] }),
         /* @__PURE__ */ jsxs7("label", { className: "sb-field", children: [
           /* @__PURE__ */ jsx9("span", { className: "sb-label", children: "Language" }),
-          /* @__PURE__ */ jsx9("select", { className: "sb-select", value: language, onChange: (e) => setLanguage(e.target.value), children: ["English", "Spanish", "French", "German", "Japanese", "Portuguese"].map((l) => /* @__PURE__ */ jsx9("option", { value: l, children: l }, l)) })
+          /* @__PURE__ */ jsx9("select", { className: "sb-select", value: language, onChange: (e) => setLanguage(e.target.value), children: ["English", "Spanish", "French", "German", "Japanese", "Portuguese", "Farsi"].map((l) => /* @__PURE__ */ jsx9("option", { value: l, children: l }, l)) })
         ] })
       ] }) : null,
       kind === "table" || kind === "infographic" ? /* @__PURE__ */ jsxs7("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }, children: [
@@ -7300,7 +7300,7 @@ function StudioCustomizeModal({
         ] }),
         /* @__PURE__ */ jsxs7("label", { className: "sb-field", children: [
           /* @__PURE__ */ jsx9("span", { className: "sb-label", children: "Language" }),
-          /* @__PURE__ */ jsx9("select", { className: "sb-select", value: language, onChange: (e) => setLanguage(e.target.value), children: ["English", "Spanish", "French", "German", "Japanese", "Portuguese"].map((l) => /* @__PURE__ */ jsx9("option", { value: l, children: l }, l)) })
+          /* @__PURE__ */ jsx9("select", { className: "sb-select", value: language, onChange: (e) => setLanguage(e.target.value), children: ["English", "Spanish", "French", "German", "Japanese", "Portuguese", "Farsi"].map((l) => /* @__PURE__ */ jsx9("option", { value: l, children: l }, l)) })
         ] })
       ] }) : null,
       kind === "infographic" && capabilities?.image_generate ? /* @__PURE__ */ jsxs7("label", { style: { display: "flex", alignItems: "center", gap: 7, fontSize: 12, color: "var(--ui-text-secondary)", cursor: "pointer" }, children: [
@@ -12851,7 +12851,8 @@ function StudioPanel({
                 /* @__PURE__ */ jsx18("option", { value: "French", children: "French" }),
                 /* @__PURE__ */ jsx18("option", { value: "German", children: "German" }),
                 /* @__PURE__ */ jsx18("option", { value: "Japanese", children: "Japanese" }),
-                /* @__PURE__ */ jsx18("option", { value: "Portuguese", children: "Portuguese" })
+                /* @__PURE__ */ jsx18("option", { value: "Portuguese", children: "Portuguese" }),
+                /* @__PURE__ */ jsx18("option", { value: "Farsi", children: "Farsi" })
               ] })
             ] })
           ] }),

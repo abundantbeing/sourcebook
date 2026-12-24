@@ -212,7 +212,7 @@ export function StudioCustomizeModal({
                 <label className="sb-field">
                   <span className="sb-label">Language</span>
                   <select className="sb-select" value={language} onChange={e => setLanguage(e.target.value)}>
-                    {['English', 'Spanish', 'French', 'German', 'Japanese', 'Portuguese'].map(l => (
+                    {['English', 'Spanish', 'French', 'German', 'Japanese', 'Portuguese', 'Farsi'].map(l => (
                       <option key={l} value={l}>{l}</option>
                     ))}
                   </select>
@@ -238,7 +238,7 @@ export function StudioCustomizeModal({
               <label className="sb-field">
                 <span className="sb-label">Language</span>
                 <select className="sb-select" value={language} onChange={e => setLanguage(e.target.value)}>
-                  {['English', 'Spanish', 'French', 'German', 'Japanese', 'Portuguese'].map(l => (
+                  {['English', 'Spanish', 'French', 'German', 'Japanese', 'Portuguese', 'Farsi'].map(l => (
                     <option key={l} value={l}>{l}</option>
                   ))}
                 </select>
@@ -257,7 +257,7 @@ export function StudioCustomizeModal({
               <label className="sb-field">
                 <span className="sb-label">Language</span>
                 <select className="sb-select" value={language} onChange={e => setLanguage(e.target.value)}>
-                  {['English', 'Spanish', 'French', 'German', 'Japanese', 'Portuguese'].map(l => (
+                  {['English', 'Spanish', 'French', 'German', 'Japanese', 'Portuguese', 'Farsi'].map(l => (
                     <option key={l} value={l}>{l}</option>
                   ))}
                 </select>
@@ -282,7 +282,7 @@ export function StudioCustomizeModal({
               <label className="sb-field">
                 <span className="sb-label">Language</span>
                 <select className="sb-select" value={language} onChange={e => setLanguage(e.target.value)}>
-                  {['English', 'Spanish', 'French', 'German', 'Japanese', 'Portuguese'].map(l => (
+                  {['English', 'Spanish', 'French', 'German', 'Japanese', 'Portuguese', 'Farsi'].map(l => (
                     <option key={l} value={l}>{l}</option>
                   ))}
                 </select>
@@ -309,7 +309,7 @@ export function StudioCustomizeModal({
               <label className="sb-field">
                 <span className="sb-label">Language</span>
                 <select className="sb-select" value={language} onChange={e => setLanguage(e.target.value)}>
-                  {['English', 'Spanish', 'French', 'German', 'Japanese', 'Portuguese'].map(l => (
+                  {['English', 'Spanish', 'French', 'German', 'Japanese', 'Portuguese', 'Farsi'].map(l => (
                     <option key={l} value={l}>{l}</option>
                   ))}
                 </select>

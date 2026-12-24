@@ -578,6 +578,15 @@ def test_per_slide_inline_edit_and_single_slide_regenerate_visual(isolated_data_
     assert sourcebook.store.get_artifact_media_path(nb["id"], art["id"], updated_slides[1]["image_file"]) is not None
 
 
+def test_audio_voice_pairs_include_farsi():
+    import sourcebook.audio as audio
+
+    assert audio.VOICE_PAIRS["farsi"] == (
+        "fa-IR-DilaraNeural",
+        "fa-IR-FaridNeural",
+    )
+
+
 def test_spoken_podcast_interrupt_followup_audio(isolated_data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     import sourcebook
 
